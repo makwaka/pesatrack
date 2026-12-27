@@ -32,7 +32,7 @@ export function usePopups(list: ReturnType<typeof useNotices>['list']) {
   useEffect(() => {
     if (!list || backend.mode === 'demo' || !popups.on()) return
     const seen: string[] = JSON.parse(localStorage.getItem('pt-popped') ?? '[]'), fresh = list.filter(n => !n.read && !seen.includes(n.key)); if (!fresh.length) return
-    try { new Notification(fresh.length === 1 ? fresh[0].title : `${fresh.length} things need your attention`, { body: fresh.length === 1 ? 'Open PesaTrack for details' : fresh.slice(0, 3).map(n => n.title).join('\n'), icon: '/icon.svg', tag: 'pesatrack' }) } catch { return /* some phones only allow this through an installed app */ }
+    try { new Notification(fresh.length === 1 ? fresh[0].title : `${fresh.length} things need your attention`, { body: fresh.length === 1 ? 'Open PesaTrack for details' : fresh.slice(0, 3).map(n => n.title).join('\n'), icon: import.meta.env.BASE_URL + 'icon.svg', tag: 'pesatrack' }) } catch { return /* some phones only allow this through an installed app */ }
     localStorage.setItem('pt-popped', JSON.stringify([...seen, ...fresh.map(n => n.key)].slice(-300)))
   }, [list, backend.mode])
 }

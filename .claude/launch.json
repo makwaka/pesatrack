@@ -49,6 +49,21 @@
     "--strictPort"
    ],
    "port": 4173
+  },
+  {
+   "name": "pesatrack-pages",
+   "runtimeExecutable": "npm",
+   "runtimeArgs": [
+    "run",
+    "preview",
+    "--",
+    "--mode",
+    "pages",
+    "--port",
+    "4175",
+    "--strictPort"
+   ],
+   "port": 4175
   }
  ]
 }

@@ -36,6 +36,15 @@ Installing the app, offline entry and phone notifications need the built version
 3. Set the host not to cache `sw.js` and `index.html` for long, or updates arrive late.
 4. Add the new address in Supabase under Authentication, URL Configuration.
 
+### GitHub Pages
+
+The public copy is at https://makwaka.github.io/pesatrack/. It is served from the `gh-pages` branch, which holds only built files.
+
+1. Run `npm run build:pages`. It builds for the `/pesatrack/` address.
+2. Replace the contents of the `gh-pages` branch with the contents of `dist` and push it.
+
+To open sign-in there, put the project URL and publishable key in `.env.pages` (same two lines as `.env.example`), build and publish again, and set the address above as the Site URL in Supabase. Without them, only the demo works.
+
 ## Two-factor sign-in
 
 Turn it on in the app under Settings. The database enforces it: once it is on, a password alone reads and saves nothing. Add a second device as a spare. If every device is lost, open Authentication, Users in Supabase, choose the user and remove the factor.

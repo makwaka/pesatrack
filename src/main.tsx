@@ -39,11 +39,11 @@ import { DocumentsPage } from './pages/Documents'
 import { ImportPage } from './pages/Import'
 import { SettingsPage } from './pages/Settings'
 
-const Oops = () => { const e = useRouteError() as Error; return <Failed error={e instanceof Error ? e : new Error('This page does not exist')} retry={() => location.assign('/')} /> }
+const Oops = () => { const e = useRouteError() as Error; return <Failed error={e instanceof Error ? e : new Error('This page does not exist')} retry={() => location.assign(import.meta.env.BASE_URL)} /> }
 const router = createBrowserRouter([{ path: '/welcome', element: <FormHost><WelcomePage /></FormHost>, errorElement: <div className="p-6"><Oops /></div> }, { path: '/', element: <FormHost><Layout /></FormHost>, errorElement: <div className="p-6"><Oops /></div>, children: [
   { index: true, element: <HomePage /> }, { path: 'transactions', element: <TransactionsPage /> }, { path: 'accounts', element: <AccountsPage /> }, { path: 'accounts/:id', element: <AccountPage /> },
   { path: 'investments', element: <InvestmentsPage /> }, { path: 'investments/performance', element: <PerformancePage /> }, { path: 'investments/allocation', element: <AllocationPage /> }, { path: 'investments/:id', element: <InvestmentPage /> }, { path: 'lent', element: <LentPage /> }, { path: 'lent/:id', element: <LoanPage /> }, { path: 'people/:id', element: <PersonPage /> }, { path: 'borrowed', element: <BorrowedPage /> }, { path: 'borrowed/:id', element: <DebtPage /> }, { path: 'assets', element: <AssetsPage /> }, { path: 'assets/property', element: <PropertyPage /> }, { path: 'assets/:id', element: <AssetPage /> }, { path: 'income', element: <IncomePage /> }, { path: 'income/passive', element: <PassivePage /> }, { path: 'spending', element: <SpendingPage /> }, { path: 'goals', element: <GoalsPage /> }, { path: 'history', element: <WorthPage /> }, { path: 'calendar', element: <CalendarPage /> }, { path: 'calendar/repeating', element: <RepeatingPage /> }, { path: 'notifications', element: <NotificationsPage /> }, { path: 'independence', element: <IndependencePage /> }, { path: 'projections', element: <ProjectionsPage /> }, { path: 'emergency', element: <EmergencyPage /> }, { path: 'insights', element: <InsightsPage /> }, { path: 'insights/ratios', element: <RatiosPage /> }, { path: 'review', element: <ReviewPage /> }, { path: 'reports', element: <ReportsPage /> }, { path: 'waiting', element: <WaitingPage /> }, { path: 'documents', element: <DocumentsPage /> }, { path: 'import', element: <ImportPage /> }, { path: 'settings', element: <SettingsPage /> },
-] }])
+] }], { basename: import.meta.env.BASE_URL })
 const newCache = () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } })
 const qc = newCache()
 const IDLE = 30 * 60_000
@@ -81,7 +81,7 @@ function Root() {
   const leaveDemo = useCallback(async () => { sessionStorage.removeItem('pt-demo'); document.documentElement.classList.remove('dark'); setDemo(null); router.navigate('/', { replace: true }); await demo?.backend?.close?.() }, [demo])
   const resumed = useRef(false)
   useEffect(() => { if (!resumed.current && sessionStorage.getItem('pt-demo') === '1') { resumed.current = true; openDemo() } }, [openDemo])
-  const signOut = useCallback(async (all = false) => { if (s?.backend.mode === 'preview') { localStorage.removeItem('pt-preview'); location.assign('/'); return } else if (supabase) {
+  const signOut = useCallback(async (all = false) => { if (s?.backend.mode === 'preview') { localStorage.removeItem('pt-preview'); location.assign(import.meta.env.BASE_URL); return } else if (supabase) {
       const { error } = await supabase.auth.signOut({ scope: all ? 'global' : 'local' }).catch(e => ({ error: e as Error }))
       // Without a connection the sign-in would stay behind on this device, so it is removed by hand.
       if (error) for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k)
@@ -103,7 +103,7 @@ function Root() {
   return <BackendCtx.Provider value={s.backend} key={s.user}><Boot backend={s.backend} email={s.email} signOut={signOut} openDemo={openDemo} askCode={() => setGate('code')} onOpen={() => { opened.current = true }} /></BackendCtx.Provider>
 }
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* the app still works, just not offline */ })
+  navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => { /* the app still works, just not offline */ })
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go === '/notifications') router.navigate('/notifications') })
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={qc}><Root /></QueryClientProvider></StrictMode>)
