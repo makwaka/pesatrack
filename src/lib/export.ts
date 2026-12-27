@@ -22,7 +22,7 @@ export function toCsv(r: Report): string {
 
 /** Rows for one worksheet. Money stays a real number and dates stay real dates, so both can be added up and sorted. */
 export function toSheet(r: Report) {
-  const rows: any[][] = [[{ value: 'PesaTrack', fontWeight: 'bold', textColor: '#047857' }], [{ value: r.title, fontWeight: 'bold', fontSize: 16 }], ['Prepared for', r.name], ['Period', r.period], ...r.filters.map(f => ['Filter', f])], head = (v: string, right: boolean) => ({ value: v, fontWeight: 'bold', backgroundColor: '#E8F3EE', align: right ? 'right' : 'left', wrap: true })
+  const rows: any[][] = [[{ value: 'PesaTrack', fontWeight: 'bold', textColor: '#1B6146' }], [{ value: r.title, fontWeight: 'bold', fontSize: 16 }], ['Prepared for', r.name], ['Period', r.period], ...r.filters.map(f => ['Filter', f])], head = (v: string, right: boolean) => ({ value: v, fontWeight: 'bold', backgroundColor: '#E8F0EB', align: right ? 'right' : 'left', wrap: true })
   const num = (v: string, strong?: boolean) => ({ value: D(v).toNumber(), type: Number, format: '#,##0.00;-#,##0.00', fontWeight: strong ? 'bold' : undefined })
   const cell = (c: Column, v: string | null, strong?: boolean) => v === null || v === '' ? null : c.kind === 'money' ? num(v, strong) : c.kind === 'date' && /^\d{4}-\d\d-\d\d$/.test(v) ? { value: new Date(v + 'T00:00:00Z'), type: Date, format: 'd mmm yyyy' } : c.kind === 'pct' && v.endsWith('%') ? { value: D(v.replace('−', '-').slice(0, -1)).div(100).toNumber(), type: Number, format: '0.00%' } : { value: v, type: String, fontWeight: strong ? 'bold' : undefined }
   if (r.facts.length) rows.push([], ...r.facts.map(f => [f.label, f.kind === 'text' ? f.v : num(f.v, true), f.cur ?? null]))

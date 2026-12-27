@@ -4,9 +4,9 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useAct, useApp, useRead } from '../lib/app'
 import type { Dash, Debt, Overview } from '../lib/types'
 import { cleanAmount, D, money, pct, pctText, sum } from '../lib/money'
-import { day, daysBetween } from '../lib/labels'
+import { day, daysBetween, loanTabs } from '../lib/labels'
 import { freqLabel, monthlyPayment, nextPayment, payoff, schedule, totalOwed, type Method } from '../lib/debt'
-import { Badge, Button, Empty, Failed, Loading, Money, PageHead, Panel, Progress, Stat, Stats } from '../components/ui'
+import { Badge, Button, Empty, Failed, Loading, Money, PageHead, Panel, Progress, Stat, Stats, Tabs } from '../components/ui'
 import { useForms } from '../components/FormHost'
 import { TxnList } from '../components/Transactions'
 import { Attachments } from '../components/Documents'
@@ -24,7 +24,7 @@ export function BorrowedPage() {
   const all = q.data.filter(d => d.state !== 'cancelled'), open = all.filter(d => d.state === 'open'), done = all.filter(d => d.state !== 'open'), base = (ds: Debt[], f: (d: Debt) => any) => sum(ds.map(d => D(f(d)).times(d.fx)))
   const monthly = base(open, monthlyPayment), next = open.map(d => ({ d, n: nextPayment(d) })).filter(x => x.n).sort((a, b) => a.n!.date.localeCompare(b.n!.date))[0], owed = base(open, totalOwed), income = dash.data?.typical_income, plan = payoff(open, 0, 'avalanche', [], t)
   const repaid = pct(base(all, d => d.repaid), base(all, d => D(d.borrowed).plus(d.charged)))
-  return <><PageHead title="Money borrowed" note="What you owe, and when it will be paid off"><Button look="primary" onClick={() => form('borrow')}>Add money you owe</Button></PageHead>
+  return <><PageHead title="Money borrowed" note="What you owe, and when it will be paid off"><Button look="primary" onClick={() => form('borrow')}>Add money you owe</Button></PageHead><Tabs items={loanTabs} />
     {!all.length ? <Empty title="No debts recorded" action={<Button look="primary" onClick={() => form('borrow')}>Add money you owe</Button>}>Add loans, credit cards or money owed to friends. Borrowing raises your cash and your debt equally, so your net worth stays the same.</Empty> : <div className="space-y-5">
       <Panel><Stats><Stat label="You owe" note={plain('open debt', open.length)}><Money v={owed} /></Stat><Stat label="Repayments each month" note="From your instalments">{<Money v={monthly} />}</Stat><Stat label="Next repayment" note={next && `${next.d.lender}, ${day(next.n!.date)}`}>{next ? <Money v={next.n!.amount} cur={next.d.currency} /> : 'None scheduled'}</Stat><Stat label="Interest paid"><Money v={base(all, d => d.interest_paid)} /></Stat>
         <Stat label="Estimated debt-free date" note={open.length ? (plan.clears ? <>If you keep paying <Money v={plan.budget} compact /> a month</> : 'Your instalments do not clear every debt') : undefined}>{!open.length ? 'Debt free' : plan.clears ? day(plan.date) : 'Insufficient data'}</Stat>

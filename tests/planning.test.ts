@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { budgetTotals, fullMonths, futurePassive, goalPlan, growth } from '../src/lib/plan'
+import { budgetTotals, fullMonths, futurePassive, goalPlan, growth, monthPlan, perMonth } from '../src/lib/plan'
 import { buildEvents, buildNotices, prefsOf } from '../src/lib/agenda'
 import { csvCell, pdfText } from '../src/lib/export'
 import type { BudgetData, Flow, Goal, Schedule } from '../src/lib/types'
@@ -60,4 +60,16 @@ describe('calendar and notifications', () => {
 test('exports: formulas are disarmed, numbers are not, unusual letters survive in PDF', () => {
   expect([csvCell('=1+1'), csvCell('-5.00', false), csvCell('a,"b"'), csvCell('@x')]).toEqual(["'=1+1", '-5.00', '"a,""b"""', "'@x"])
   expect(pdfText('−5 Zoë Ĝ “ok” 王')).toBe('-5 Zoë G "ok" ?')
+})
+describe('a month with bills', () => {
+  const line = (category_id: string, available: string, spent: string, period: 'month' | 'year' = 'month') => ({ category_id, name: category_id, period, amount: available, carried: '0', available, spent, rollover: false, alerts: [], since: '2026-12-01' })
+  const cat = (id: string, spent: string, parent_id: string | null = null) => ({ id, name: id, parent_id, spent, year: spent, usual: null, later: null })
+  const parents = new Map<string, string | null>([['food', null], ['rent', null], ['lunch', 'food'], ['power', null], ['misc', null]])
+  const b: BudgetData = { month: '2026-12-01', today: '2026-12-27', usual_months: 0, lines: [line('food', '15000', '9000'), line('lunch', '4000', '1000'), line('misc', '5000', '6000'), line('power', '3000', '500'), line('rent', '90000', '0', 'year')], categories: [cat('food', '8000'), cat('lunch', '1000', 'food'), cat('misc', '6000'), cat('power', '500'), cat('rent', '20000')] }
+  test('spent, bills to pay and everyday amounts add up, with nothing counted twice', () => {
+    const p = monthPlan(b, [{ amount: 20000, category_id: 'rent', state: 'recorded' }, { amount: 7000, category_id: 'rent', state: null }, { amount: 2000, category_id: 'power', state: null }, { amount: 999, category_id: 'food', state: 'skipped' }, { amount: 1000, category_id: 'lunch', state: null }], parents)
+    // food 15,000 - 9,000 - a 1,000 lunch bill = 5,000. power 3,000 - 500 - 2,000 = 500. misc is over, so nothing is left of it.
+    expect([p.spent, p.toPay, p.everyday, p.expected].map(Number)).toEqual([35500, 10000, 5500, 51000])
+  })
+  test('bills that are not monthly are spread out', () => { expect(Number(perMonth(12000, 'month', 12))).toBe(1000); expect(Number(perMonth(700, 'week', 1))).toBeCloseTo(3043.75, 2); expect(Number(perMonth(500, 'once', 1))).toBe(0) })
 })

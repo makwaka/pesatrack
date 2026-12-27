@@ -64,7 +64,7 @@ const accountFields: Field[] = [
 const accountMore: Field[] = [
   { name: 'spendable', label: 'Count as available spending money', kind: 'check', hint: 'It is part of your net worth either way' },
   { name: 'institution', label: 'Institution', kind: 'text', more: true }, { name: 'mask', label: 'Last digits of account number', kind: 'text', more: true, hint: 'Up to 8 characters. Never enter a PIN or a full card number.' },
-  { name: 'color', label: 'Colour', kind: 'color', more: true }, notes,
+  notes,
 ]
 const invMeta: Field[] = [
   { name: 'institution', label: 'Institution or provider', kind: 'text' },
@@ -122,6 +122,31 @@ const scheduleForm = (title: string, save: string, done: string): FormDef => ({ 
     { name: 'start_date', label: 'Next date', kind: 'date', required: true, future: true, hint: 'Later dates are counted from this one' }, { name: 'end_date', label: 'Last date', kind: 'date', future: true, when: v => v.freq !== 'once:1' },
     { name: 'mode', label: 'On the day', kind: 'select', required: true, when: v => v.type !== 'reminder', options: () => [{ value: 'confirm', label: 'Ask me before recording it' }, { value: 'auto', label: 'Record it for me' }], hint: v => v.mode === 'auto' ? 'It is added the next time you open PesaTrack, dated the day it was due.' : undefined },
     { name: 'remind_days', label: 'Remind me', kind: 'select', required: true, options: () => [['0', 'Only on the day'], ['1', '1 day before'], ['2', '2 days before'], ['3', '3 days before'], ['7', '1 week before'], ['14', '2 weeks before'], ['30', '30 days before']].map(([value, label]) => ({ value, label })) }, notes] })
+/** Bills are repeating expenses, with only the questions a bill needs. */
+const billForm = (title: string, save: string, done: string): FormDef => {
+  const f = scheduleForm(title, save, done), pick = (n: string) => f.fields.find(x => x.name === n)!, field = (n: string, x: Partial<Field> = {}): Field => ({ ...pick(n), ...x })
+  return { ...f, init: (c, a) => ({ ...f.init!(c, a), type: 'expense', start_date: '' }), build: (v, c) => { const p = f.build!({ ...v, type: 'expense' }, c); return { ...p, payload: { ...p.payload, description: p.title } } },
+    fields: [field('title', { label: 'Bill', placeholder: 'e.g. Rent, KPLC tokens or Wi-Fi' }), field('amount', { hint: 'If it changes, give your best guess. You enter the real amount when you pay.' }), field('category_id'), field('freq', { options: () => every.filter(o => o.value !== 'day:1').concat({ value: 'custom', label: 'Something else' }) }), field('n'), field('per'),
+      field('start_date', { label: 'Next due date', hint: 'If you already paid this month, choose next month’s date' }), { ...account('Usually paid from') }, field('mode', { label: 'When it is due', more: true }), field('remind_days', { more: true }), field('end_date', { more: true }), { ...linkAsset }, notes] }
+}
+/** One form for anything you pay for. Already paid is recorded now; still to pay waits under Spending until its day, whether it comes once or every month. */
+const monthName = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+const spendingForm = (): FormDef => {
+  const later = billForm('', '', ''), pick = (n: string) => later.fields.find(f => f.name === n)!, paid = (v: V) => v.status !== 'due', due = (v: V) => v.status === 'due'
+  return { title: 'Add a bill or spending', save: 'Save', done: 'Saved', preview: true, action: v => due(v) ? 'schedule.create' : 'txn.post',
+    init: c => ({ status: 'paid', repeat: 'once', account_id: firstAcc(c), start_date: '', mode: 'confirm', remind_days: '1' }),
+    // a payment cannot have a date that has not come yet, so choosing one means it is still to pay
+    derive: (v, k, c) => k === 'date' && paid(v) && v.date > c.boot.today ? { ...v, status: 'due', start_date: v.date, date: c.boot.today } : k === 'status' && due(v) && !v.start_date && v.date > c.boot.today ? { ...v, start_date: v.date } : v,
+    check: (v, c) => due(v) && v.start_date && v.start_date < c.boot.today ? 'That date has passed. If you paid it, choose Already paid. If not, use today’s date.' : undefined,
+    build: (v, c) => { if (due(v)) { const { status: _s, repeat, description, ...x } = v; return later.build!({ ...x, title: description, freq: repeat === 'once' ? 'once:1' : repeat }, c) } const { status: _s, ...x } = v; return { ...x, type: 'expense' } },
+    fields: [{ name: 'status', label: 'Have you paid it?', kind: 'select', required: true, options: () => [{ value: 'paid', label: 'Already paid' }, { value: 'due', label: 'Still to pay' }] },
+      { ...desc, label: 'What is it for?', placeholder: 'e.g. lunch or Wi-Fi', when: paid }, { ...desc, label: 'What is it for?', placeholder: 'e.g. Wi-Fi or rent', required: true, when: due }, { ...amount(accCur), hint: v => due(v) ? 'If it changes, give your best guess. You enter the real amount when you pay.' : undefined },
+      { name: 'category_id', label: 'Category', kind: 'combo', required: true, options: cat('expense', ['spending']) },
+      { ...date, label: 'When did you pay?', future: true, when: paid, hint: (v, c) => v.date && v.date.slice(0, 7) !== c.boot.today.slice(0, 7) ? `This will be listed under ${monthName(v.date)}` : undefined },
+      { ...date, name: 'start_date', label: 'When is it due?', future: true, when: due }, { ...account('Paid from'), when: paid }, { ...account('Will be paid from'), when: due },
+      { ...repeat, more: false, label: 'Does it repeat?', when: () => true, hint: v => v.repeat && v.repeat !== 'once' ? 'It comes back under Still to pay each time it is due' : undefined },
+      { ...fee(), when: paid }, { ...pick('mode'), when: due }, { ...pick('remind_days'), when: due }, { ...pick('end_date'), when: v => due(v) && v.repeat !== 'once' }, linkAsset, { ...ref, when: paid }, notes] }
+}
 /** A saved repeating item as form values. */
 export const fromSchedule = (s: Schedule): V => { const f = s.unit + ':' + s.every, known = f === 'once:1' || every.some(e => e.value === f); return { ...s.payload, account_id: s.payload.account_id ?? (s.type === 'contribution' ? 'outside' : ''), _old: s.payload, _type: s.type, id: s.id, type: s.type, title: s.title, freq: known ? f : 'custom', n: String(s.every), per: s.unit === 'once' ? 'month' : s.unit, start_date: s.start_date, end_date: s.end_date ?? '', mode: s.mode, remind_days: String(s.remind_days), notes: s.notes ?? '' } }
 export const fromGoal = (g: Goal): V => { const t = (x: string | null) => x ? D(x).toFixed() : ''; return { id: g.id, name: g.name, kind: g.kind, links: g.links.map(l => l.id), target_amount: t(g.target_amount), manual_amount: t(g.manual_amount), target_date: g.target_date ?? '', monthly_target: t(g.monthly_target), expected_return: t(g.expected_return), priority: g.priority, icon: g.icon, start_date: g.start_date, description: g.description ?? '' } }
@@ -139,7 +164,7 @@ export function payloadOf(def: FormDef, v: V, c: FormCtx): V {
 
 export const forms: Record<string, FormDef> = {
   // ---- accounts ----
-  account: { title: 'Add account', save: 'Add account', done: 'Account added', action: 'account.create', preview: true, init: c => ({ currency: base(c), category: 'M-Pesa', spendable: true, color: '#047857', opening_balance: '' }),
+  account: { title: 'Add account', save: 'Add account', done: 'Account added', action: 'account.create', preview: true, init: c => ({ currency: base(c), category: 'M-Pesa', spendable: true, color: '#1B6146', opening_balance: '' }),
     fields: [...accountFields, { name: 'opening_balance', label: 'Balance now', kind: 'money', cur: (v, c) => v.currency || base(c), hint: 'Recorded as an opening balance, not as income' }, { ...date, label: 'Balance as at' }, currency, ...accountMore] },
   editAccount: { title: 'Edit account', save: 'Save changes', done: 'Account updated', action: 'account.update', fields: [...accountFields, ...accountMore], init: (c, a) => ({ ...acc(c, a.id) }) },
   deposit: { title: 'Deposit from outside', save: 'Record deposit', done: 'Deposit recorded', type: 'deposit', action: 'txn.post', preview: true, note: 'For money that is not income, such as cash you were not tracking.', fields: [account('Into'), amount(accCur), date, desc, fee(), ref, notes] },
@@ -272,6 +297,7 @@ export const forms: Record<string, FormDef> = {
     check: v => !/^\d+$/.test(v.units) || Number(v.units) < 1 ? 'Enter how many units there are' : !/^\d+$/.test(v.occupied) || Number(v.occupied) > Number(v.units) ? 'Occupied units cannot be more than the units there are' : !(Number(v.rent_day) >= 1 && Number(v.rent_day) <= 28) ? 'Choose a rent day from 1 to 28' : undefined,
     fields: [theAsset('asset_id'), { name: 'units', label: 'Units', kind: 'number', required: true, hint: 'A single house is 1' }, { name: 'occupied', label: 'Units occupied', kind: 'number', required: true }, { name: 'monthly_rent', label: 'Rent expected each month', kind: 'money', required: true, hint: 'Your share, for all occupied units together', cur: (v, c) => asset(c, v.asset_id)?.currency ?? base(c) }, { name: 'rent_day', label: 'Rent is due on day', kind: 'number', required: true }, { name: 'from', label: 'This rent applies from', kind: 'date', required: true, future: true, hint: 'Counted from the start of that month. Earlier months keep the rent they had.' }] },
   tenant: { title: 'Tenant', save: 'Save tenant', done: 'Tenant saved', action: 'tenant.save', note: 'Only you can see this. PesaTrack never contacts tenants.', fields: [{ name: 'name', label: 'Name', kind: 'text', required: true }, { name: 'unit', label: 'Unit', kind: 'text', placeholder: 'e.g. A2' }, { name: 'phone', label: 'Phone', kind: 'text' }, { name: 'rent', label: 'Rent a month', kind: 'money', cur: (v, c) => asset(c, v.asset_id)?.currency ?? base(c) }, { name: 'start_date', label: 'Moved in', kind: 'date' }, { name: 'end_date', label: 'Moved out or lease ends', kind: 'date', future: true }, { ...notes, more: false }] },
+  spending: spendingForm(), bill: billForm('Add a bill', 'Add bill', 'Bill added'), editBill: billForm('Edit bill', 'Save changes', 'Bill updated'),
   schedule: scheduleForm('Add a repeating item', 'Save', 'Saved to your calendar'), editSchedule: scheduleForm('Edit repeating item', 'Save changes', 'Repeating item updated'),
 
   // ---- settings ----

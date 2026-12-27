@@ -33,7 +33,7 @@ export function AppProvider({ backend, boot, email, signOut, openDemo, children 
   const value = useMemo(() => ({ backend, boot, hidden, toggleHidden, signOut, openDemo, email, toast }), [backend, boot, hidden, toggleHidden, signOut, openDemo, email, toast])
   return <AppCtx.Provider value={value}>{children}
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-8">
-      {toasts.map(t => <div key={t.id} className={`max-w-md rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${t.bad ? 'bg-neg-soft text-neg' : 'bg-navy text-white dark:bg-ink dark:text-bg'}`}>{t.m}</div>)}
+      {toasts.map(t => <div key={t.id} className={`max-w-md rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${t.bad ? 'bg-neg-soft text-neg' : 'bg-ink text-bg'}`}>{t.m}</div>)}
     </div>
   </AppCtx.Provider>
 }

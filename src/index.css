@@ -1,42 +1,44 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
 @custom-variant dark (&:where(.dark, .dark *));
+/* One accent. Green is for actions, links and money going up; red is only for overdue, over budget and losses. Everything else is ink and grey. */
 :root {
-  --bg: #f8fafc; --panel: #ffffff; --sunk: #eef2f7; --ink: #0f172a; --muted: #586579; --line: #dde4ed;
-  --brand: #047857; --brand-ink: #ffffff; --brand-soft: #e3f5ee; --pos: #15803d; --neg: #dc2626; --neg-soft: #fdecec;
-  --warn: #92500a; --warn-soft: #fef3dc; --info: #2563eb; --info-soft: #e6eefd; --violet: #6d3fc4; --violet-soft: #f0eafb;
-  --c1: #047857; --c2: #2563eb; --c3: #b45309; --c4: #7c3aed; color-scheme: light;
+  --bg: #f6f7f5; --panel: #ffffff; --sunk: #eef0ed; --ink: #18211c; --muted: #5d6761; --line: #e1e5e1;
+  --brand: #1b6146; --brand-ink: #ffffff; --brand-soft: #e8f0eb; --pos: #1b6146; --neg: #b3362b; --neg-soft: #f8ebe9;
+  --warn: #18211c; --warn-soft: #eef0ed; --info: #18211c; --info-soft: #eef0ed;
+  --c1: #1b6146; --c2: #b3c2b9; --c3: #5c9a7b; --c4: #18211c; color-scheme: light;
 }
 .dark {
-  --bg: #0b1222; --panel: #131c31; --sunk: #1b2640; --ink: #f1f5f9; --muted: #9aa8bd; --line: #26334d;
-  --brand: #10b981; --brand-ink: #06231a; --brand-soft: #0f3330; --pos: #4ade80; --neg: #f87171; --neg-soft: #3b1d28;
-  --warn: #fbbf24; --warn-soft: #382b17; --info: #7fb0ff; --info-soft: #1a2d54; --violet: #bda3f5; --violet-soft: #2b2450;
-  --c1: #10b981; --c2: #3b82f6; --c3: #d97706; --c4: #8b5cf6; color-scheme: dark;
+  --bg: #111412; --panel: #191d1a; --sunk: #242925; --ink: #edf0ed; --muted: #9da7a0; --line: #2d332f;
+  --brand: #74bf9a; --brand-ink: #0c1f16; --brand-soft: #1d2f26; --pos: #74bf9a; --neg: #ef8d82; --neg-soft: #35211f;
+  --warn: #edf0ed; --warn-soft: #242925; --info: #edf0ed; --info-soft: #242925;
+  --c1: #86d0ab; --c2: #48534c; --c3: #5a8f75; --c4: #f4f6f4; color-scheme: dark;
 }
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --color-bg: var(--bg); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
   --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-brand-soft: var(--brand-soft); --color-pos: var(--pos); --color-neg: var(--neg); --color-neg-soft: var(--neg-soft);
-  --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-info: var(--info); --color-info-soft: var(--info-soft); --color-violet: var(--violet); --color-violet-soft: var(--violet-soft);
-  --color-navy: #0f172a;
+  --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
+  --font-weight-semibold: 550; --font-weight-bold: 620; --font-weight-extrabold: 680;
+  --radius-lg: 8px; --radius-xl: 8px; --radius-2xl: 12px;
 }
 @layer base {
   html { background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; }
   body { font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
   button, a, summary, label { touch-action: manipulation; } button:not(:disabled), summary { cursor: pointer; }
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
-  :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 6px; }
-  dialog { margin: auto; color: inherit; } dialog::backdrop { background: rgb(8 14 28 / 0.55); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+  dialog { margin: auto; color: inherit; } dialog::backdrop { background: rgb(17 20 18 / 0.45); }
 }
-@utility input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 16px;
+@utility input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 16px;
   &::placeholder { color: var(--muted); opacity: 0.75; } &[aria-invalid='true'] { border-color: var(--neg); } }
-@utility panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+@utility panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: rise 160ms ease-out; } @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 }
 @page { margin: 14mm; }
 @media print {
   /* paper is white whichever theme is on screen */
-  :root, .dark { --bg: #ffffff; --panel: #ffffff; --sunk: #eef2f7; --ink: #0f172a; --muted: #586579; --line: #dde4ed; --brand: #047857; --pos: #15803d; --neg: #dc2626; --c1: #047857; --c2: #2563eb; color-scheme: light; }
+  :root, .dark { --bg: #ffffff; --panel: #ffffff; --sunk: #eef0ed; --ink: #18211c; --muted: #5d6761; --line: #e1e5e1; --brand: #1b6146; --pos: #1b6146; --neg: #b3362b; --c1: #1b6146; --c2: #b3c2b9; --c3: #5c9a7b; --c4: #18211c; color-scheme: light; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } tr, figure { break-inside: avoid; } article .overflow-x-auto { overflow: visible; } article table { font-size: 11px; }
 }

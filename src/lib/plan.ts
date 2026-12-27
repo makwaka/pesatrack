@@ -2,7 +2,7 @@ import { addDays, addMonths, endOfMonth, format, getDate, parseISO, startOfMonth
 import Decimal from 'decimal.js'
 import { D, sum } from './money'
 import { daysBetween } from './labels'
-import type { BudgetData, Flow, Goal, Investment } from './types'
+import type { Added, BudgetData, Flow, Goal, Investment } from './types'
 
 export const iso = (d: Date) => format(d, 'yyyy-MM-dd')
 export const monthOf = (d: string) => d.slice(0, 8) + '01'
@@ -35,6 +35,21 @@ export function budgetTotals(b: BudgetData) {
   const later = b.usual_months > 0 ? sum(b.categories.map(c => c.later ?? 0)) : null, likely = !now ? null : later ? spent.plus(later) : days >= 7 ? spent.div(days).times(dim).toDecimalPlaces(2) : null
   return { budget, used, left: budget.minus(used), spent, daily: b.month > b.today ? D(0) : spent.div(days).toDecimalPlaces(2), likely, basis: later ? 'usual' as const : 'pace' as const, unbudgeted: b.categories.filter(c => D(c.spent).gt(0) && !has.has(c.id) && !has.has(c.parent_id ?? '')) }
 }
+
+/** One date of a bill, with its amount in the main currency. */
+export interface BillDate { amount: Decimal.Value; category_id: string | null; state: 'recorded' | 'done' | 'skipped' | null }
+/** What a month is expected to cost: spent already, bills not yet paid, and what is left of the everyday amounts.
+ *  A bill waiting in a category that also has a budget uses up that budget, so it is never counted twice. */
+export function monthPlan(b: BudgetData, bills: BillDate[], parents: Map<string, string | null>) {
+  const open = bills.filter(x => !x.state), lines = b.lines.filter(l => l.period === 'month'), has = new Set(lines.map(l => l.category_id)), spent = sum(b.categories.map(c => c.spent)), toPay = sum(open.map(x => x.amount))
+  const within = (l: { category_id: string }) => sum(open.filter(x => x.category_id && (x.category_id === l.category_id || parents.get(x.category_id) === l.category_id)).map(x => x.amount))
+  const everyday = sum(lines.filter(l => !has.has(parents.get(l.category_id) ?? '')).map(l => max0(D(l.available).minus(l.spent).minus(within(l)))))
+  return { spent, toPay, everyday, expected: spent.plus(toPay).plus(everyday) }
+}
+/** What a repeating amount comes to in an average month. */
+export const perMonth = (amount: Decimal.Value, unit: 'once' | 'day' | 'week' | 'month', every: number) => unit === 'once' ? D(0) : D(amount).div(every).times(unit === 'month' ? 1 : unit === 'week' ? MONTH / 7 : MONTH).toDecimalPlaces(2)
+/** Balances entered as "what I already have" after one day and up to another. They move the starting point, so they are never growth. */
+export const addedBetween = (xs: Added[], after: string, to: string, only: (x: Added) => boolean = () => true) => sum(xs.filter(x => x.date > after && x.date <= to && only(x)).map(x => x.amount))
 
 /** The last three complete months, or as many as there are since the first record. */
 export function fullMonths(today: string, first: string | null, most = 3) { const out: string[] = []; for (let k = 1; k <= most; k++) { const m = shiftMonth(today, -k); if (!first || m < monthOf(first)) break; out.push(m) } return out }

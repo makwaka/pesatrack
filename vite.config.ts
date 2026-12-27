@@ -26,5 +26,5 @@ export default defineConfig(({ mode }) => { const pages = mode === 'pages', base
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },
   build: { rollupOptions: { input: { main: 'index.html', sw: 'src/sw.ts' }, output: { entryFileNames: c => c.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js' } } },
   // Each test starts its own database or does slow encryption on purpose, so a busy computer needs more than the usual five seconds.
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 30_000 },
 } })
