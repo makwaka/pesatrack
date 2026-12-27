@@ -1,0 +1,5 @@
+# Used by the Supabase CLI when it deploys the reminder sender.
+[functions.send-reminders]
+# The sender checks its own secret, because a schedule has no signed-in user.
+verify_jwt = false
+entrypoint = "./functions/send-reminders/index.js"

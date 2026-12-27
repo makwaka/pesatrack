@@ -6,7 +6,7 @@ type Mode = 'in' | 'up' | 'forgot' | 'reset'
 const copy: Record<Mode, [string, string]> = { in: ['Sign in', 'Sign in'], up: ['Create your account', 'Create account'], forgot: ['Reset your password', 'Email me a reset link'], reset: ['Choose a new password', 'Save new password'] }
 const LinkBtn = ({ children, onClick }: { children: ReactNode; onClick(): void }) => <button type="button" onClick={onClick} className="min-h-10 font-semibold text-brand underline-offset-4 hover:underline">{children}</button>
 
-export function AuthPage({ resetting, onReset, openPreview, openDemo, previewError }: { openDemo(): void; resetting: boolean; onReset(): void; openPreview(): void; previewError: string }) {
+export function AuthPage({ resetting, onReset, openPreview, openDemo, openOffline, previewError }: { openOffline?(): void; openDemo(): void; resetting: boolean; onReset(): void; openPreview(): void; previewError: string }) {
   const [mode, setMode] = useState<Mode>(resetting ? 'reset' : 'in'), [email, setEmail] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ bad?: boolean; text: string } | null>(null)
   const go = (m: Mode) => { setMode(m); setMsg(null); setPw('') }
   const submit = async (e: FormEvent) => {
@@ -39,6 +39,7 @@ export function AuthPage({ resetting, onReset, openPreview, openDemo, previewErr
         {mode !== 'reset' && <div className="flex flex-wrap justify-between gap-x-4">{mode === 'in' ? <><LinkBtn onClick={() => go('up')}>Create an account</LinkBtn><LinkBtn onClick={() => go('forgot')}>Forgot password?</LinkBtn></> : <LinkBtn onClick={() => go('in')}>Back to sign in</LinkBtn>}</div>}
       </form> : <div><h1 className="text-2xl font-extrabold">Connect your database</h1><p className="mt-2 text-muted">Sign-in needs a Supabase project. Copy <b>.env.example</b> to <b>.env.local</b>, add the project URL and publishable key, then restart the app.</p></div>}
       {mode !== 'reset' && <div className="mt-8 border-t border-line pt-5"><p className="font-bold">Just looking?</p><p className="mb-3 text-sm text-muted">Explore made-up finances. No account needed, and nothing is kept when you leave. The first time downloads about 6 MB.</p><Button onClick={openDemo}>Try the demo</Button></div>}
+      {mode !== 'reset' && openOffline && <div className="mt-5 border-t border-line pt-5"><p className="font-bold">No connection?</p><p className="mb-3 text-sm text-muted">Note a transaction with your offline PIN. It is sent after you next sign in.</p><Button onClick={openOffline}>Add offline</Button></div>}
       {previewError && <p role="alert" className="mt-3 rounded-xl bg-neg-soft p-3 font-medium text-neg">{previewError}</p>}
       {previewAvailable && <div className="mt-5 rounded-xl bg-sunk p-4"><p className="font-bold">Development preview</p><p className="mb-3 text-sm text-muted">Runs the same database inside this browser, with no sign-in. It is not encrypted, so use made-up figures.</p><Button onClick={openPreview}>Open on-device preview</Button></div>}
     </div></div>

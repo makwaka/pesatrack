@@ -6,6 +6,8 @@ import type { Account, Asset, Debt, Investment, Json, Loan, Person, Txn } from '
 import { cleanAmount, D, group } from '../lib/money'
 import { typeLabel } from '../lib/labels'
 import { Button, Combo, Dialog, Loading, Money } from './ui'
+import { offlineError } from '../lib/backend'
+import { vault } from '../lib/vault'
 
 interface Open { key: string; args: V; txn?: Txn; onDone?: (r: Json) => void; n: number }
 type Opener = (key: string, args?: V, o?: { txn?: Txn; onDone?: (r: Json) => void }) => void
@@ -48,7 +50,12 @@ function TheForm({ open, close, c }: { open: Open; close(): void; c: FormCtx }) 
     e.preventDefault(); setTried(true)
     if (missing.length || problem) { if (missing.some(f => f.more)) setMore(true); setTimeout(() => form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()); return }
     setBusy(true); setError('')
-    try { const r = await act(request.action, { ...request.p, client_id: client.current }); toast(open.txn ? 'Changes saved' : def.done); close(); open.onDone?.(r) } catch (x) { setError((x as Error).message); setBusy(false) }
+    try { const r = await act(request.action, { ...request.p, client_id: client.current }); toast(open.txn ? 'Changes saved' : def.done); close(); open.onDone?.(r) } catch (x) {
+      // The same id goes with it, so if the first try did reach the database it is not saved twice.
+      if (backend.mode === 'cloud' && request.action === 'txn.post' && vault.state().on && offlineError((x as Error).message)) {
+        try { const p = request.p as Json; await vault.add({ id: client.current, action: 'txn.post', p, label: p.description || typeLabel[p.type] || 'Entry', amount: p.amount ?? p.principal, cur: c.accounts.find(a => a.id === (p.account_id ?? p.from_id ?? p.subject_id))?.currency }); toast('Saved on this device. It will be sent when you are back online.'); close(); return } catch (y) { setError((y as Error).message); setBusy(false); return }
+      }
+      setError((x as Error).message); setBusy(false) }
   }
   const row = (f: Field) => <Control key={f.name + f.label} f={f} v={v} c={c} set={x => set(f.name, x)} id={`${uid}-${f.name}`} invalid={tried && missing.includes(f)} />
   const main = visible.filter(f => !f.more), extra = visible.filter(f => f.more), note = typeof def.note === 'function' ? def.note(c, v) : def.note

@@ -6,6 +6,7 @@ import { day } from '../lib/labels'
 import { Button, Empty, Failed, Loading, Money, PageHead, Panel, Stat, Stats } from '../components/ui'
 import { useForms } from '../components/FormHost'
 import { TxnList } from '../components/Transactions'
+import { Attachments } from '../components/Documents'
 import { RecordMenu } from '../components/RecordMenu'
 import { Row } from '../components/Layout'
 
@@ -28,5 +29,5 @@ export function AccountPage() {
     <div className="space-y-5"><Panel><p className="text-muted">Balance</p><p className="mb-4 text-3xl font-extrabold"><Money v={a.balance} cur={a.currency} tone={D(a.balance).isNegative()} /></p>
       <div className="flex flex-wrap gap-2">{([['income', 'Receive income', { account_id: id }], ['expense', 'Record expense', { account_id: id }], ['transfer', 'Transfer out', { from_id: id }], ['addMoney', 'Invest', { account_id: id }], ['lend', 'Lend', { source_id: id }], ['repay', 'Loan returned', { account_id: id }], ['deposit', 'Deposit', { account_id: id }], ['withdrawal', 'Withdraw', { account_id: id }], ['reconcile', 'Correct balance', { subject_id: id }]] as const).map(([k, l, x]) => <Button key={k} small onClick={go(k, x)}>{l}</Button>)}</div></Panel>
       <Panel><Stats><Stat label="Opening balance"><Money v={a.opening_balance ?? '0'} cur={a.currency} /></Stat><Stat label="Last activity">{day(a.last_activity) || 'None yet'}</Stat><Stat label="Available for spending">{a.spendable ? 'Yes' : 'No'}</Stat>{a.currency && !D(a.balance).eq(a.base_balance) && <Stat label="In your main currency"><Money v={a.base_balance} /></Stat>}</Stats>{a.notes && <p className="mt-4 whitespace-pre-wrap">{a.notes}</p>}</Panel>
-      <Panel title="History"><TxnList filter={{ account_id: id }} balances /></Panel></div></>
+      <Panel title="History"><TxnList filter={{ account_id: id }} balances /></Panel><Attachments target={{ ledger_id: id! }} /></div></>
 }

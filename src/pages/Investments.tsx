@@ -8,6 +8,7 @@ import { day, daysBetween } from '../lib/labels'
 import { Button, Empty, Failed, Loading, Money, PageHead, Panel, Progress, Stat, Stats, Tabs } from '../components/ui'
 import { useForms } from '../components/FormHost'
 import { TxnList } from '../components/Transactions'
+import { Attachments } from '../components/Documents'
 import { RecordMenu } from '../components/RecordMenu'
 import { MonthBars, TimeChart } from '../components/Charts'
 import { investTabs } from './Performance'
@@ -53,5 +54,5 @@ export function InvestmentPage() {
       <Panel title="Details" action={!closed && <Button small onClick={() => form('invRate', { id })}>Change rate</Button>}><Stats><Stat label="Share of portfolio">{pctText(pct(i.base_value, sum((all.data ?? []).map(x => x.base_value)))) || '0%'}</Stat><Stat label="Held for">{days} day{days === 1 ? '' : 's'}</Stat><Stat label="Last value update">{day(i.last_valuation) || 'Never'}</Stat>{i.rate && <Stat label="Expected rate">{D(i.rate).toString()}% a year</Stat>}
         {!D(i.estimated_accrued).isZero() && <Stat label="Estimated interest so far" note={`An estimate since ${day(i.accrued_since)}. Not in your net worth.`}>{M(i.estimated_accrued)}</Stat>}{i.maturity_date && <Stat label="Matures">{day(i.maturity_date)}</Stat>}{i.maturity_value && <Stat label="Estimated value at maturity" note="Assumes the rate stays the same">{M(i.maturity_value)}</Stat>}{i.lock_until && <Stat label="Locked until">{day(i.lock_until)}</Stat>}{i.risk && <Stat label="Risk">{i.risk}</Stat>}{i.liquidity && <Stat label="Access to money">{i.liquidity}</Stat>}{i.purpose && <Stat label="Purpose">{i.purpose}</Stat>}</Stats>
         {(i.rates?.length ?? 0) > 1 && <p className="mt-4 text-sm text-muted">Rate history: {i.rates!.map(r => `${D(r.rate)}% from ${day(r.from)}`).join('; ')}</p>}{i.notes && <p className="mt-4 whitespace-pre-wrap">{i.notes}</p>}</Panel>
-      <Panel title="History"><TxnList filter={{ account_id: id }} balances /></Panel></div></>
+      <Panel title="History"><TxnList filter={{ account_id: id }} balances /></Panel><Attachments target={{ ledger_id: id! }} /></div></>
 }

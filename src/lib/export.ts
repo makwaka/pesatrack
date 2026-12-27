@@ -79,3 +79,4 @@ export async function toPdf(r: Report): Promise<Blob> {
   }
 }
 export function save(b: Blob, name: string) { const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000) }
+export const toCsvRows = (rows: string[][]) => '\ufeff' + rows.map(r => r.map(v => csvCell(v)).join(',')).join('\r\n') + '\r\n'

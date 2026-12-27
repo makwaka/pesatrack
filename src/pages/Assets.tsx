@@ -7,6 +7,7 @@ import { day, daysBetween } from '../lib/labels'
 import { Button, Empty, Failed, Loading, Money, PageHead, Panel, Stat, Stats, Tabs } from '../components/ui'
 import { useForms } from '../components/FormHost'
 import { TxnList } from '../components/Transactions'
+import { Attachments } from '../components/Documents'
 import { RecordMenu } from '../components/RecordMenu'
 import { TimeChart } from '../components/Charts'
 import { Row } from '../components/Layout'
@@ -36,5 +37,5 @@ export function AssetPage() {
       <Panel title="Details"><Stats><Stat label="What you paid" note={paid && !D(paid).eq(a.purchase_price!) ? 'Including later additions' : undefined}>{paid ? M(paid) : 'Not entered'}</Stat>{gain && <Stat label={live ? 'Gain or loss since you bought it' : 'Gain or loss overall'} note={paid!.gt(0) ? pctText(pct(gain, paid!), true) : undefined}>{M(gain, { sign: true, tone: true })}</Stat>}{a.purchase_date && <Stat label="Bought on">{day(a.purchase_date)}</Stat>}<Stat label="Your share">{D(a.ownership).toString()}%</Stat><Stat label="Income from it" note="After tax">{M(a.income)}</Stat><Stat label="Upkeep">{M(a.costs)}</Stat>{a.liability && <Stat label="Loan on it" note={<Link className="font-semibold text-brand" to={'/borrowed/' + a.liability_id}>{a.liability}</Link>}><Money v={a.liability_owed} cur={a.liability_currency!} /></Stat>}{live && equity && <Stat label="Yours after the loan">{M(equity)}</Stat>}</Stats>{a.notes && <p className="mt-4 whitespace-pre-wrap">{a.notes}</p>}</Panel>
       {a.events.length > 1 && <Panel title="Value over time"><TimeChart label={`${a.name}: value over time`} cur={a.currency} data={a.events} series={[{ key: 'value', label: 'Value' }]} /></Panel>}
       {live && later && <Panel title="If it keeps changing at this rate"><p className="mb-3 text-muted">An estimate using the {D(a.growth_rate).toString()}% a year you entered. It is never counted in your net worth.</p><div className="flex flex-wrap items-center gap-4"><div className="flex gap-1 rounded-lg bg-sunk p-1" role="group" aria-label="Years ahead">{[1, 3, 5, 10].map(n => <button key={n} type="button" aria-pressed={years === n} onClick={() => setYears(n)} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${years === n ? 'bg-panel shadow-sm' : 'text-muted'}`}>{n} year{n > 1 ? 's' : ''}</button>)}</div><p className="text-xl font-bold">About {M(later)}</p></div></Panel>}
-      <Panel title="Value history"><TxnList filter={{ account_id: id }} balances /></Panel></div></>
+      <Panel title="Value history"><TxnList filter={{ account_id: id }} balances /></Panel><Attachments target={{ ledger_id: id! }} /></div></>
 }
