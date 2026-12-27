@@ -1,0 +1,55 @@
+import { useContext, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router'
+import { ArrowLeft, FileSpreadsheet, FileText, Printer, Sheet } from 'lucide-react'
+import { BackendCtx, useApp, useRead } from '../lib/app'
+import type { Account, Debt, Investment, Loan, Overview } from '../lib/types'
+import { buildReport, datesFor, defs, reportGroups, statuses, totals, type Def, type FilterKey, type Params, type Report, type Row, type Section } from '../lib/reports'
+import { fileName, save, toCsv, toPdf, toXlsx } from '../lib/export'
+import { period, ranges, type RangeId } from '../lib/dashboard'
+import { typeLabel, day } from '../lib/labels'
+import { BarList, MonthBars, TimeChart } from '../components/Charts'
+import { Button, Failed, Loading, Money, PageHead, Panel } from '../components/ui'
+
+const names: Record<FilterKey, [string, string]> = { account: ['Account', 'All accounts'], investment: ['Investment', 'All investments'], person: ['Borrower', 'All borrowers'], debt: ['Lender', 'All debts'], category: ['Category', 'All categories'], type: ['Transaction type', 'All types'], currency: ['Currency', 'All currencies'], status: ['Payment status', 'Any status'] }
+type Opt = { value: string; label: string }
+function useOptions(): Record<FilterKey, Opt[]> {
+  const { boot } = useApp(), a = useRead<Account[]>('list_accounts').data ?? [], i = useRead<Investment[]>('list_investments').data ?? [], l = useRead<Loan[]>('list_loans').data ?? [], d = useRead<Debt[]>('list_debts').data ?? [], o = (x: { id: string; name: string }) => ({ value: x.id, label: x.name })
+  return { account: a.map(o), investment: i.map(o), person: [...new Map(l.map(x => [x.person_id, x.person]))].map(([value, label]) => ({ value, label })).sort((x, y) => x.label.localeCompare(y.label)), debt: d.map(x => ({ value: x.id, label: x.lender })), category: boot.categories.map(o).sort((x, y) => x.label.localeCompare(y.label)), type: Object.entries(typeLabel).map(([value, label]) => ({ value, label })), currency: [...new Set([boot.profile.base_currency, ...a.map(x => x.currency), ...i.map(x => x.currency), ...l.map(x => x.currency), ...d.map(x => x.currency)])].map(x => ({ value: x, label: x })), status: statuses }
+}
+export function ReportsPage() {
+  const [q, setQ] = useSearchParams(), def = defs.find(d => d.id === q.get('report'))
+  if (def) return <ReportView key={def.id} def={def} back={() => setQ({})} />
+  return <><PageHead title="Reports" note="View, print or download as PDF, Excel or CSV" /><div className="grid items-start gap-5 lg:grid-cols-2">{reportGroups.map(g => <Panel key={g} title={g}><ul className="-mx-2 divide-y divide-line">{defs.filter(d => d.group === g).map(d => <li key={d.id}><button type="button" onClick={() => setQ({ report: d.id })} className="block min-h-12 w-full rounded-lg px-2 py-2.5 text-left hover:bg-sunk"><b className="block">{d.title}</b><span className="text-sm text-muted">{d.about}</span></button></li>)}</ul></Panel>)}</div></>
+}
+function ReportView({ def, back }: { def: Def; back(): void }) {
+  const { boot, toast, hidden } = useApp(), backend = useContext(BackendCtx)!, t = boot.today, first = useRead<Overview>('get_overview').data?.first_date ?? null, opts = useOptions(), [range, setRange] = useState<RangeId>('year'), [custom, setCustom] = useState({ from: t.slice(0, 4) + '-01-01', to: t }), [at, setAt] = useState(t), [pick, setPick] = useState<Partial<Record<FilterKey, string>>>({}), [busy, setBusy] = useState('')
+  const span = def.when === 'range' ? period(range, t, first, custom) : { from: at, to: at }, need = def.needs, chosen = need ? pick[need] || opts[need][0]?.value : undefined, params: Params = { ...pick, ...(need ? { [need]: chosen } : {}), ...datesFor(def, { from: span.from, to: span.to }, t) }, shown = (def.filters ?? []).filter(k => pick[k]).map(k => `${names[k][0]}: ${opts[k].find(o => o.value === pick[k])?.label ?? ''}`)
+  const q = useQuery({ queryKey: ['report', def.id, params, shown, boot.profile.display_name], queryFn: () => buildReport(def, params, boot, (fn, args) => backend.read(fn, args), shown), enabled: !need || !!chosen }), r = q.data
+  const run = async (kind: 'pdf' | 'xlsx' | 'csv') => { if (!r) return; setBusy(kind); try { save(kind === 'pdf' ? await toPdf(r) : kind === 'xlsx' ? await toXlsx(r) : new Blob([toCsv(r)], { type: 'text/csv;charset=utf-8' }), fileName(r, kind)); toast('Download started') } catch (e) { toast(`The file could not be made. ${(e as Error).message}`, true) } finally { setBusy('') } }
+  const select = (k: FilterKey, must: boolean) => <label key={k} className="block min-w-40 flex-1 text-sm font-semibold">{names[k][0]}<select className="input mt-1 font-normal" value={must ? chosen ?? '' : pick[k] ?? ''} onChange={e => setPick(p => ({ ...p, [k]: e.target.value || undefined }))}>{!must && <option value="">{names[k][1]}</option>}{opts[k].map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+  const years = Array.from({ length: Number(t.slice(0, 4)) - Number((first ?? t).slice(0, 4)) + 1 }, (_, i) => String(Number(t.slice(0, 4)) - i))
+  return <><div className="print:hidden"><button type="button" onClick={back} className="mb-3 inline-flex min-h-10 items-center gap-1.5 font-semibold text-brand"><ArrowLeft size={18} />All reports</button>
+    <div className="panel mb-5 p-4 sm:p-5"><div className="flex flex-wrap items-end gap-3">
+      {def.when === 'range' && <><label className="block min-w-40 flex-1 text-sm font-semibold">Dates<select className="input mt-1 font-normal" value={range} onChange={e => setRange(e.target.value as RangeId)}>{ranges.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>{range === 'custom' && <><label className="block text-sm font-semibold">From<input type="date" className="input mt-1 font-normal" max={custom.to} value={custom.from} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} /></label><label className="block text-sm font-semibold">To<input type="date" className="input mt-1 font-normal" max={t} value={custom.to} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} /></label></>}</>}
+      {def.when === 'asat' && <label className="block text-sm font-semibold">As of<input type="date" className="input mt-1 font-normal" max={t} value={at} onChange={e => e.target.value && setAt(e.target.value)} /></label>}
+      {def.when === 'month' && <label className="block text-sm font-semibold">Month<input type="month" className="input mt-1 font-normal" max={t.slice(0, 7)} value={at.slice(0, 7)} onChange={e => /^\d{4}-\d\d$/.test(e.target.value) && setAt(e.target.value + '-01')} /></label>}
+      {def.when === 'year' && <label className="block text-sm font-semibold">Year<select className="input mt-1 font-normal" value={at.slice(0, 4)} onChange={e => setAt(e.target.value + '-01-01')}>{years.map(y => <option key={y}>{y}</option>)}</select></label>}
+      {need && select(need, true)}{def.filters?.map(k => select(k, false))}</div>
+      <div className="mt-4 flex flex-wrap gap-2"><Button look="primary" disabled={!r || !!busy} onClick={() => run('pdf')}><FileText size={18} />{busy === 'pdf' ? 'Preparing' : 'PDF'}</Button><Button disabled={!r || !!busy} onClick={() => run('xlsx')}><FileSpreadsheet size={18} />{busy === 'xlsx' ? 'Preparing' : 'Excel'}</Button><Button disabled={!r || !!busy} onClick={() => run('csv')}><Sheet size={18} />CSV</Button><Button disabled={!r} onClick={() => print()}><Printer size={18} />Print</Button></div>
+      {hidden && <p className="mt-3 text-sm text-muted">Amounts are hidden on screen and when printed. Downloaded files always show the real amounts.</p>}</div></div>
+    {need && !chosen ? <Panel><p className="text-muted">There is nothing to report on yet.</p></Panel> : q.error ? <Failed error={q.error} retry={() => q.refetch()} /> : !r ? <Loading /> : <Paper r={r} />}</>
+}
+function Paper({ r }: { r: Report }) {
+  const c = r.chart
+  return <article className="panel p-4 sm:p-7 print:border-0 print:p-0 print:shadow-none"><header className="border-b border-line pb-4"><p className="font-extrabold text-brand">PesaTrack</p><h1 className="mt-1 text-2xl font-extrabold tracking-tight">{r.title}</h1><p className="text-muted">{r.name && `For ${r.name}. `}{r.period}</p>{r.filters.map(f => <p key={f} className="text-sm text-muted">{f}</p>)}</header>
+    {r.facts.length > 0 && <dl className="grid grid-cols-2 gap-4 border-b border-line py-4 sm:grid-cols-4">{r.facts.map((f, i) => <div key={i} className="min-w-0"><dt className="text-sm text-muted">{f.label}</dt><dd className="text-[17px] font-bold">{f.kind === 'text' ? f.v : <Money v={f.v} cur={f.cur} />}</dd></div>)}</dl>}
+    {c && <section className="mt-5 break-inside-avoid"><h2 className="mb-3 font-bold">{c.title}</h2>{c.kind === 'months' ? <MonthBars data={c.data} series={c.series} cur={r.currency} months={24} label={c.title} /> : c.kind === 'bars' ? <BarList rows={c.rows} cur={r.currency} label={c.title} /> : <TimeChart data={c.data} series={[{ key: 'v', label: c.title }]} cur={r.currency} label={c.title} />}</section>}
+    {r.sections.map((s, i) => <Table key={i} s={s} main={r.currency} />)}
+    <footer className="mt-6 space-y-1 border-t border-line pt-4 text-sm text-muted">{r.notes.map(n => <p key={n}>{n}</p>)}<p>Prepared {day(r.made)}</p></footer></article>
+}
+function Table({ s, main }: { s: Section; main: string }) {
+  const [many, setMany] = useState(200), sums = totals(s, main), right = (k: string) => k === 'money' || k === 'pct', line = (x: Row, i: number, foot?: boolean) => <tr key={i} className={x.strong || foot ? 'font-bold' : ''}>{x.cells.map((v, n) => { const c = s.columns[n]; return <td key={n} className={`py-2 pr-4 align-top last:pr-0 ${right(c.kind) ? 'text-right whitespace-nowrap' : c.kind === 'date' ? 'whitespace-nowrap' : 'min-w-24'}`}>{v === null ? '' : c.kind === 'money' ? <Money v={v} cur={x.cur ?? main} /> : c.kind === 'date' && /^\d{4}-/.test(v) ? day(v) : v}</td> })}</tr>
+  return <section className="mt-6">{s.title && <h2 className="mb-1 font-bold">{s.title}</h2>}{!s.rows.length ? <p className="text-muted">{s.empty ?? 'Nothing to show'}</p> : <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={s.title ?? 'Table'}><table className="w-full text-sm"><thead><tr className="border-b border-line text-left text-muted">{s.columns.map((c, i) => <th key={i} className={`py-2 pr-4 font-semibold last:pr-0 ${right(c.kind) ? 'text-right' : ''}`}>{c.label}</th>)}</tr></thead><tbody className="divide-y divide-line">{s.rows.slice(0, many).map((x, i) => line(x, i))}</tbody>{sums.length > 0 && <tfoot className="border-t-2 border-brand">{sums.map((x, i) => line(x, i, true))}</tfoot>}</table></div>}
+    {s.rows.length > many && <div className="mt-3 print:hidden"><p className="mb-2 text-sm text-muted">Showing {many} of {s.rows.length}. Totals and downloads include all of them.</p><Button onClick={() => setMany(s.rows.length)}>Show all</Button></div>}{s.note && <p className="mt-2 text-sm text-muted">{s.note}</p>}</section>
+}
