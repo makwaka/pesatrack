@@ -76,7 +76,7 @@ describe('saved choices and rental property', () => {
     const s = await u.act('scenario.save', { name: 'Steady', inputs: { monthly: 5 } }); await u.act('scenario.save', { id: s.id, name: 'Steady 2', inputs: { monthly: 6 } }); expect((await u.read('list_scenarios')).map((x: any) => [x.name, x.inputs.monthly])).toEqual([['Steady 2', 6]])
     expect(await v.read('list_scenarios')).toEqual([]); await expect(v.act('scenario.delete', { id: s.id })).rejects.toThrow('not found'); await expect(v.act('scenario.save', { id: s.id, name: 'x', inputs: {} })).rejects.toThrow('not found')
     await expect(u.sql(`insert into scenarios (user_id, name, inputs) values ('${u.uid}', 'x', '{}')`)).rejects.toThrow(/permission denied/); await expect(u.sql('select app.run($1, $2)', ['plan.save', '{}'])).rejects.toThrow(/permission denied/)
-    expect(await u.net()).toBe(1000); const e = await u.read('export_all'); expect(e.version).toBe(4); expect(e.scenarios).toHaveLength(1); await u.act('scenario.delete', { id: s.id })
+    expect(await u.net()).toBe(1000); const e = await u.read('export_all'); expect(e.version).toBe(5); expect(e.scenarios).toHaveLength(1); await u.act('scenario.delete', { id: s.id })
   }, 30000)
   test('rent due, rent behind, yields, and the loan is only counted once', async () => {
     const u = await newUser(db), v = await newUser(db), bank = await u.bank('0'), cats = (await u.read('get_bootstrap')).categories, cat = (c: string) => cats.find((x: any) => x.code === c).id

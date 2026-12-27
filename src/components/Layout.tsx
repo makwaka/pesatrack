@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { ClipboardList, LifeBuoy, Lightbulb, Sunrise, Telescope, ArrowLeftRight, ArrowUpFromLine, Banknote, Bell, CalendarDays, ChartLine, FileText, ReceiptText, Repeat, Target, Gauge, Eye, Building2, Landmark, HandHelping, EyeOff, HandCoins, Home, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PiggyBank, Plus, RefreshCw, Scale, Settings, ShoppingBag, Sprout, TrendingUp, Undo2, Wallet } from 'lucide-react'
+import { FileUp, Paperclip, ClipboardList, LifeBuoy, Lightbulb, Sunrise, Telescope, ArrowLeftRight, ArrowUpFromLine, Banknote, Bell, CalendarDays, ChartLine, FileText, ReceiptText, Repeat, Target, Gauge, Eye, Building2, Landmark, HandHelping, EyeOff, HandCoins, Home, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PiggyBank, Plus, RefreshCw, Scale, Settings, ShoppingBag, Sprout, TrendingUp, Undo2, Wallet } from 'lucide-react'
 import { useApp } from '../lib/app'
 import { Dialog } from './ui'
 import { useForms } from './FormHost'
+import { OfflineBar, OfflineEntry, useOfflineSync, useOnline, useVault } from './Offline'
 import { useAutoRecord, useNotices, usePopups } from '../lib/notify'
 
-const groups = [['', [['/', 'Home', Home], ['/transactions', 'Transactions', ArrowLeftRight], ['/calendar', 'Calendar', CalendarDays]]], ['What you have', [['/accounts', 'Accounts', Wallet], ['/investments', 'Investments', TrendingUp], ['/assets', 'Assets', Building2], ['/lent', 'Money lent', HandCoins], ['/borrowed', 'Money borrowed', Landmark]]], ['Month to month', [['/income', 'Income', Banknote], ['/spending', 'Spending', ReceiptText]]], ['Planning ahead', [['/goals', 'Goals', Target], ['/emergency', 'Emergency fund', LifeBuoy], ['/projections', 'Projections', Telescope], ['/independence', 'Independence', Sunrise]]], ['Looking back', [['/insights', 'Insights', Lightbulb], ['/review', 'Monthly review', ClipboardList], ['/history', 'Net worth history', ChartLine], ['/reports', 'Reports', FileText]]], ['', [['/settings', 'Settings', Settings]]]] as [string, [string, string, typeof Home][]][]
+const groups = [['', [['/', 'Home', Home], ['/transactions', 'Transactions', ArrowLeftRight], ['/calendar', 'Calendar', CalendarDays]]], ['What you have', [['/accounts', 'Accounts', Wallet], ['/investments', 'Investments', TrendingUp], ['/assets', 'Assets', Building2], ['/lent', 'Money lent', HandCoins], ['/borrowed', 'Money borrowed', Landmark]]], ['Month to month', [['/income', 'Income', Banknote], ['/spending', 'Spending', ReceiptText]]], ['Planning ahead', [['/goals', 'Goals', Target], ['/emergency', 'Emergency fund', LifeBuoy], ['/projections', 'Projections', Telescope], ['/independence', 'Independence', Sunrise]]], ['Looking back', [['/insights', 'Insights', Lightbulb], ['/review', 'Monthly review', ClipboardList], ['/history', 'Net worth history', ChartLine], ['/reports', 'Reports', FileText]]], ['Files', [['/documents', 'Documents', Paperclip], ['/import', 'Import', FileUp]]], ['', [['/settings', 'Settings', Settings]]]] as [string, [string, string, typeof Home][]][]
 const actions: { group: string; items: [string, string, typeof Home, Record<string, unknown>?][] }[] = [
   { group: 'Everyday', items: [['expense', 'Add expense', ShoppingBag], ['income', 'Add income', Banknote], ['transfer', 'Transfer money', ArrowLeftRight]] },
   { group: 'Investments', items: [['addMoney', 'Add money', PiggyBank], ['earning', 'Record interest', Sprout, { category: 'income.interest' }], ['earning', 'Record dividend', Sprout, { category: 'income.dividend', destination: 'account' }], ['valuation', 'Update value', RefreshCw], ['invWithdraw', 'Withdraw', ArrowUpFromLine], ['investment', 'New investment', TrendingUp]] },
@@ -24,6 +25,7 @@ export function QuickActions({ close }: { close(): void }) {
 export function Layout() {
   const { hidden, toggleHidden, boot, signOut, backend } = useApp(), [quick, setQuick] = useState(false), [menu, setMenu] = useState(false), [slim, setSlim] = useState(() => localStorage.getItem('pt-slim') === '1'), loc = useLocation(), go = useNavigate(), leave = { cloud: 'Sign out', preview: 'Leave preview', demo: 'Leave demo' }[backend.mode]
   const notices = useNotices(), unread = notices.list?.filter(n => !n.read).length ?? 0
+  const online = useOnline(), kept = useVault(), offline = !online && backend.mode === 'cloud'; useOfflineSync()
   useAutoRecord(); usePopups(notices.list)
   useEffect(() => { document.querySelector('aside [aria-current=page]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); setMenu(false) }, [loc.pathname])
   const item = 'flex min-h-10 items-center gap-3 rounded-[10px] px-3 font-semibold', tab = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold'
@@ -40,6 +42,7 @@ export function Layout() {
     <div className="min-w-0 flex-1">
       {backend.mode === 'demo' && <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-warn-soft px-4 py-2 print:hidden text-sm font-semibold text-warn"><span>Demo with made-up figures. Your own records are not touched.</span><button type="button" onClick={() => signOut()} className="min-h-9 rounded-lg border border-current px-3">Leave demo</button></div>}
       {backend.mode === 'preview' && <p className="print:hidden bg-warn-soft px-4 py-2 text-center text-sm font-semibold text-warn">On-device preview. Not encrypted, so use made-up figures.</p>}
+      {backend.mode === 'cloud' && <OfflineBar />}
       <div className="mx-auto max-w-6xl px-4 pt-4 pb-32 print:max-w-none print:p-0 sm:px-6 lg:px-8 lg:pt-6 lg:pb-14">
         <div className="mb-5 flex items-center justify-between gap-3 print:hidden"><div className="flex items-center gap-2.5 font-extrabold lg:hidden"><img src="/icon.svg" alt="" className="size-9 rounded-lg" />PesaTrack</div><span className="hidden text-muted lg:block">{new Date(boot.today + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
           <div className="flex gap-2"><button type="button" onClick={() => go('/notifications')} aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} title="Notifications" className="relative grid size-11 place-items-center rounded-[10px] border border-line bg-panel hover:bg-sunk"><Bell size={20} />{unread > 0 && <span aria-hidden className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-neg px-1 text-xs font-bold text-white dark:text-navy">{unread > 99 ? '99+' : unread}</span>}</button>{eye}<button type="button" onClick={() => setQuick(true)} className="hidden min-h-11 items-center gap-2 rounded-[10px] bg-brand px-4 font-semibold text-brand-ink hover:brightness-110 lg:inline-flex"><Plus size={19} />Add transaction</button></div></div>
@@ -51,7 +54,7 @@ export function Layout() {
       <button type="button" aria-label="Add transaction" onClick={() => setQuick(true)} className="mx-1 -mt-5 grid size-15 shrink-0 place-items-center rounded-full border-4 border-bg bg-brand text-brand-ink"><Plus size={28} /></button>
       <Tab to="/lent" label="Money lent" icon={HandCoins} /><button type="button" onClick={() => setMenu(true)} className={`${tab} text-muted`}><MoreHorizontal size={22} />More</button>
     </nav>
-    {quick && <QuickActions close={() => setQuick(false)} />}
+    {quick && (offline && kept.on ? <OfflineEntry close={() => setQuick(false)} /> : <QuickActions close={() => setQuick(false)} />)}
     {menu && <Dialog title="More" onClose={() => setMenu(false)}><div className="overflow-y-auto p-3 pb-6">{groups.flatMap(g => g[1]).filter(n => !['/', '/investments', '/lent'].includes(n[0])).map(([to, label, Icon]) => <button key={to} type="button" onClick={() => { setMenu(false); go(to) }} className={`${item} w-full hover:bg-sunk`}><Icon size={20} />{label}</button>)}<button type="button" onClick={() => signOut()} className={`${item} w-full hover:bg-sunk`}><LogOut size={20} />{leave}</button></div></Dialog>}
   </div>
 }

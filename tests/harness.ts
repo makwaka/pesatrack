@@ -2,9 +2,9 @@ import { PGlite } from '@electric-sql/pglite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 
-export async function newDb() {
+export async function newDb(before = '') {
   const db = new PGlite()
-  await db.exec(readFileSync('src/lib/local-shim.sql', 'utf8'))
+  await db.exec(readFileSync('src/lib/local-shim.sql', 'utf8') + before)
   for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync('supabase/migrations/' + f, 'utf8'))
   return db
 }

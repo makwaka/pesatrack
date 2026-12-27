@@ -4,6 +4,8 @@ import { useAct, useApp } from '../lib/app'
 import { currencies, day, zones } from '../lib/labels'
 import { Button, Combo, PageHead, Panel } from '../components/ui'
 import { useForms } from '../components/FormHost'
+import { TwoFactor } from '../components/TwoFactor'
+import { InstallPanel, OfflineSettings } from '../components/Offline'
 export function SettingsPage() {
   const { boot, toast, signOut, email, backend, openDemo } = useApp(), go = useNavigate(), p = boot.profile, act = useAct(), form = useForms(), [name, setName] = useState(p.display_name), [all, setAll] = useState(false)
   const save = async (x: object, action = 'profile.update') => { try { await act(action, x); toast('Saved') } catch (e) { toast((e as Error).message, true) } }
@@ -16,8 +18,11 @@ export function SettingsPage() {
       <label className="mt-4 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 size-5 accent-(--brand)" checked={p.hide_on_open} onChange={e => save({ hide_on_open: e.target.checked })} /><span><b>Hide amounts whenever I open PesaTrack</b><span className="block text-sm text-muted">Use the eye button to show them</span></span></label></Panel>
     <Panel title="Exchange rates" action={<Button small onClick={() => form('rate')}>Add rate</Button>}>{latest.length ? <ul className="divide-y divide-line">{latest.slice(0, 12).map(r => <li key={r.currency + r.date} className="flex justify-between py-2"><span>1 {r.currency} = {p.base_currency} {Number(r.rate)}</span><span className="text-muted">{day(r.date)}</span></li>)}</ul> : <p className="text-muted">Needed only if you hold other currencies. Every rate you add is kept, so past totals stay correct.</p>}</Panel>
     <Panel title="Your categories" action={<Button small onClick={() => form('category')}>Add category</Button>}>{own.length ? <ul className="flex flex-wrap gap-2">{own.map(c => <li key={c.id}><button type="button" className="min-h-9 rounded-lg bg-sunk px-3 py-1.5 text-left hover:brightness-95" onClick={() => form('editCategory', { id: c.id, name: c.name, archived: false })}>{c.name} <span className="text-muted">({c.parent_id ? `part of ${boot.categories.find(k => k.id === c.parent_id)?.name}` : c.class})</span></button></li>)}</ul> : <p className="text-muted">Add your own to the {boot.categories.filter(c => ['spending', 'active', 'passive'].includes(c.flow)).length} built in.</p>}</Panel>
-    <Panel title="Your data"><p className="mb-3 text-muted">Download every record, including edits and reversals, as one JSON file. Keep it somewhere private.</p><Button onClick={download}>Download my data</Button></Panel>
+    <Panel title="Your data"><p className="mb-3 text-muted">Download every record, including edits and reversals, as one JSON file. Documents are listed in it, but download the files themselves from the Documents page. Keep it somewhere private.</p><div className="flex flex-wrap gap-2"><Button onClick={download}>Download my data</Button><Button onClick={() => go('/import')}>Import records</Button></div></Panel>
     {backend.mode !== 'demo' && <Panel title="Setup and demo"><p className="mb-3 text-muted">Go through the setup steps again to add anything you missed, or look around with made-up records. The demo is kept apart from your own.</p><div className="flex flex-wrap gap-2"><Button onClick={() => go('/welcome')}>Open setup</Button><Button onClick={openDemo}>Try the demo</Button></div></Panel>}
-    {backend.mode === 'cloud' && <Panel title="Security"><p className="mb-3 text-muted">Signed in as {email}. You are signed out after 30 minutes without activity.</p>{all ? <div className="flex flex-wrap gap-2"><Button onClick={() => setAll(false)}>Cancel</Button><Button look="danger" onClick={() => signOut(true)}>Sign out everywhere</Button></div> : <Button onClick={() => setAll(true)}>Sign out on all devices</Button>}</Panel>}
+    {backend.mode === 'cloud' && <TwoFactor />}
+    {backend.mode === 'cloud' && <OfflineSettings />}
+    <InstallPanel />
+    {backend.mode === 'cloud' && <Panel title="Signed in"><p className="mb-3 text-muted">Signed in as {email}. You are signed out after 30 minutes without activity.</p>{all ? <div className="flex flex-wrap gap-2"><Button onClick={() => setAll(false)}>Cancel</Button><Button look="danger" onClick={() => signOut(true)}>Sign out everywhere</Button></div> : <Button onClick={() => setAll(true)}>Sign out on all devices</Button>}</Panel>}
   </div></>
 }
