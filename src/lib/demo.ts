@@ -14,7 +14,7 @@ export function demoSteps(today: string) {
   const flow = (n: number) => { bank += n; return String(Math.abs(n)) }
 
   const bankStep = { date: S, action: 'account.create', key: 'bank', p: { date: S, name: 'Bank account', category: 'Bank current account', color: '#2563EB', spendable: true, opening_balance: '0' } }; steps.push(bankStep)
-  step(S, 'account.create', { name: 'M-Pesa', category: 'M-Pesa', color: '#047857', spendable: true, opening_balance: '25000' }, 'mpesa')
+  step(S, 'account.create', { name: 'M-Pesa', category: 'M-Pesa', color: '#1B6146', spendable: true, opening_balance: '25000' }, 'mpesa')
   step(S, 'account.create', { name: 'Cash in hand', category: 'Physical cash', color: '#A16207', spendable: true, opening_balance: '5000' }, 'cash')
   step(S, 'account.create', { name: 'Emergency savings', category: 'Emergency savings', color: '#0E7490', spendable: false, opening_balance: '120000' }, 'safety')
   const invest = (key: string, name: string, category: string, value: number, capital: number, x: Json = {}) => step(S, 'investment.create', { name, category, existing: true, value: String(value), capital: String(capital), ...x }, key)

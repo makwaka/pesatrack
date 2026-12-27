@@ -23,5 +23,7 @@ export interface SchedDate { id: string; date: string; state: 'recorded' | 'done
 export interface Flow { date: string; category_id: string; name: string; parent_id: string | null; code: string | null; flow: 'active' | 'passive' | 'spending' | 'cost'; source: string; source_id: string | null; cash: boolean; amount: string }
 export interface Closing { date: string; start: string; net: string; assets: string; cash: string; investments: string; receivable: string; property: string; debt: string }
 export interface History { first_date: string | null; today: string; manual: { id: string; date: string; assets: string; debts: string; net: string; notes: string | null }[]; rows: Closing[] }
+/** Opening balances entered on a day, in the main currency. Debts are negative. */
+export interface Added { date: string; kind: 'cash' | 'investment' | 'asset' | 'receivable' | 'payable'; amount: string }
 export interface Change { from: string; to: string; net_from: string; net_to: string; parts: Record<string, string> | null }
 export interface CashFlow { opening: string; closing: string; fx: string; rows: { type: string; in: string; out: string }[] }

@@ -1,2 +1,2 @@
-{ "name": "PesaTrack", "short_name": "PesaTrack", "description": "Track your money. Build your future.", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F8FAFC", "theme_color": "#0F172A", "lang": "en",
+{ "name": "PesaTrack", "short_name": "PesaTrack", "description": "Track your money. Build your future.", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F6F7F5", "theme_color": "#1B6146", "lang": "en",
   "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }

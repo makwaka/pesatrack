@@ -7,9 +7,9 @@ import { useApp } from '../lib/app'
 import type { Loan } from '../lib/types'
 import { countdown } from '../lib/labels'
 
-const styles = { primary: 'bg-brand text-brand-ink hover:brightness-110', plain: 'border border-line bg-panel hover:bg-sunk', quiet: 'text-muted hover:bg-sunk hover:text-ink', danger: 'bg-neg text-white dark:text-navy hover:brightness-110' }
+const styles = { primary: 'bg-brand text-brand-ink hover:brightness-110', plain: 'border border-line bg-panel hover:bg-sunk', quiet: 'text-muted hover:bg-sunk hover:text-ink', danger: 'bg-neg text-white dark:text-bg hover:brightness-110' }
 export function Button({ look = 'plain', className = '', small, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof styles; small?: boolean }) {
-  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold whitespace-nowrap disabled:opacity-50 ${small ? 'min-h-9 px-3 text-sm' : 'min-h-11 px-4'} ${styles[look]} ${className}`} />
+  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap disabled:opacity-50 ${small ? 'min-h-9 px-3 text-sm' : 'min-h-11 px-4'} ${styles[look]} ${className}`} />
 }
 /** Every amount on screen goes through here, so the privacy eye hides all of them. */
 export function Money({ v, cur, compact, sign, tone }: { v: Decimal.Value | null; cur?: string; compact?: boolean; sign?: boolean; tone?: boolean }) {
@@ -19,14 +19,14 @@ export function Money({ v, cur, compact, sign, tone }: { v: Decimal.Value | null
   const cls = tone && !d.isZero() && !hidden ? (d.isNegative() ? 'text-neg' : 'text-pos') : ''
   return <span className={`whitespace-nowrap ${cls}`} title={compact && !hidden ? full : undefined}>{hidden ? <span aria-label="Amount hidden">{c} ••••••</span> : compact ? money(v, c, { sign, compact }) : full}</span>
 }
-export function Delta({ now, was, label }: { now: string; was: string; label: string }) {
-  const { hidden } = useApp(); const d = D(now).minus(was), p = pct(d, was), up = !d.isNegative(), Icon = up ? ArrowUp : ArrowDown
+export function Delta({ now, was, label }: { now: string; was: Decimal.Value; label: string }) {
+  const { hidden } = useApp(); const d = D(now).minus(was), p = D(was).gt(0) ? pct(d, was) : null, up = !d.isNegative(), Icon = up ? ArrowUp : ArrowDown
   return <span className="inline-flex flex-wrap items-center gap-x-1.5">
-    {d.isZero() ? <span>No change</span> : <span className={`inline-flex items-center gap-1 font-semibold ${up ? 'text-[#4ade80]' : 'text-[#fca5a5]'}`}><Icon size={15} aria-label={up ? 'Up' : 'Down'} /><Money v={d.abs()} compact />{p && !hidden && <span>({pctText(p, true)})</span>}</span>}
-    <span className="opacity-75">{label}</span></span>
+    {d.isZero() ? <span>No change</span> : <span className={`inline-flex items-center gap-1 font-semibold ${up ? 'text-pos' : 'text-neg'}`}><Icon size={15} aria-label={up ? 'Up' : 'Down'} /><Money v={d.abs()} compact />{p && !hidden && <span>({pctText(p, true)})</span>}</span>}
+    <span className="text-muted">{label}</span></span>
 }
 export const Panel = ({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) =>
-  <section className={`panel min-w-0 p-4 sm:p-5 ${className}`}>{(title || action) && <div className="mb-3 flex min-h-9 items-center justify-between gap-3"><h2 className="text-[17px] font-bold">{title}</h2>{action}</div>}{children}</section>
+  <section className={`panel min-w-0 p-4 ${className}`}>{(title || action) && <div className="mb-2 flex min-h-9 items-center justify-between gap-3"><h2 className="text-base font-bold">{title}</h2>{action}</div>}{children}</section>
 export const Stat = ({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) =>
   <div className="min-w-0"><dt className="text-sm text-muted">{label}</dt><dd className="text-[17px] font-bold break-words">{children}</dd>{note && <dd className="text-xs text-muted">{note}</dd>}</div>
 export const Stats = ({ children }: { children: ReactNode }) => <dl className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-3 xl:grid-cols-4">{children}</dl>
@@ -41,11 +41,11 @@ export const Tabs = ({ items }: { items: [string, string][] }) => <nav aria-labe
 
 const badge: Record<string, [string, string]> = {
   repaid: ['Fully repaid', 'bg-brand-soft text-pos'], active: ['Active', 'bg-info-soft text-info'], due_soon: ['Due soon', 'bg-warn-soft text-warn'], overdue: ['Overdue', 'bg-neg-soft text-neg'],
-  partial: ['Partially repaid', 'bg-violet-soft text-violet'], no_date: ['No repayment date', 'bg-sunk text-muted'], written_off: ['Written off', 'bg-slate-700 text-white'], cancelled: ['Reversed', 'bg-sunk text-muted'],
+  partial: ['Partially repaid', 'bg-brand-soft text-pos'], no_date: ['No repayment date', 'bg-sunk text-muted'], written_off: ['Written off', 'bg-sunk text-muted'], cancelled: ['Reversed', 'bg-sunk text-muted'],
 }
 export const Badge = ({ k }: { k: string }) => <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold whitespace-nowrap ${badge[k]?.[1] ?? 'bg-sunk text-muted'}`}>{badge[k]?.[0] ?? k}</span>
 export const LoanBadges = ({ l, count = true }: { l: Loan; count?: boolean }) => <span className="inline-flex flex-wrap items-center gap-1.5">{l.badges.map(b => <Badge key={b} k={b} />)}{count && l.state === 'open' && l.days !== null && <span className="text-sm text-muted">{countdown(l)}</span>}</span>
-const bar = { brand: 'bg-brand', warn: 'bg-[#d97706]', neg: 'bg-neg' }
+const bar = { brand: 'bg-brand', warn: 'bg-brand', neg: 'bg-neg' }
 export const Progress = ({ value, label, tone = 'brand' }: { value: number; label: string; tone?: keyof typeof bar }) => { const v = Math.max(0, Math.min(100, value)); return <div role="progressbar" aria-label={label} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-sunk"><div className={`h-full rounded-full ${bar[tone]}`} style={{ width: v + '%' }} /></div> }
 
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
@@ -74,7 +74,7 @@ export function Combo({ id, value, options, onChange, placeholder = 'Search or c
         else if (e.key === 'Enter' && open) { e.preventDefault(); pick(shown[at]) } else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setQ(null); setOpen(false) }
       }} />
     <ChevronDown size={17} className="pointer-events-none absolute top-3.5 right-3 text-muted" />
-    {open && <ul ref={list} id={id + '-l'} role="listbox" className="mt-1 max-h-56 overflow-auto rounded-[10px] border border-line bg-panel p-1 shadow-lg">
+    {open && <ul ref={list} id={id + '-l'} role="listbox" className="mt-1 max-h-56 overflow-auto rounded-lg border border-line bg-panel p-1 shadow-lg">
       {shown.map((o, i) => <li key={o.value + i} id={`${id}-${i}`} role="option" aria-selected={o.value === value} onPointerDown={e => e.preventDefault()} onClick={() => pick(o)} onMouseEnter={() => setAt(i)}
         className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-1.5 ${i === at ? 'bg-sunk' : ''}`}><span className="min-w-0 truncate">{o.label}</span><span className="flex shrink-0 items-center gap-2 text-sm text-muted">{o.note}{o.value === value && <Check size={16} className="text-brand" />}</span></li>)}
       {!shown.length && <li className="px-3 py-2 text-muted">{options.length ? 'Nothing matches' : 'Nothing to choose yet'}</li>}

@@ -25,10 +25,10 @@ export function AuthPage({ resetting, onReset, openPreview, openDemo, openOfflin
     } catch (x) { const m = (x as Error).message; setMsg({ bad: true, text: /invalid login/i.test(m) ? 'That email and password do not match.' : plainError(m) }) } finally { setBusy(false) }
   }
   return <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-    <div className="flex flex-col justify-between gap-10 bg-navy px-6 py-8 text-white sm:px-12 lg:py-14">
-      <div className="flex items-center gap-3 text-xl font-extrabold"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" className="size-10 rounded-xl ring-1 ring-white/20" />PesaTrack</div>
-      <div><p className="max-w-lg text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl">Track your money. Build your future.</p><p className="mt-4 max-w-md text-lg text-slate-300 max-lg:hidden">What you have, what you have invested, and who still owes you, in one place.</p></div>
-      <p className="max-w-md text-sm text-slate-300 max-lg:hidden">PesaTrack keeps records only. It never moves money and never asks for an M-Pesa PIN or a banking password.</p>
+    <div className="flex flex-col justify-between gap-10 bg-[#1b6146] px-6 py-8 text-white sm:px-12 lg:py-14">
+      <div className="flex items-center gap-3 text-xl font-extrabold"><img src={import.meta.env.BASE_URL + 'icon.svg'} alt="" className="size-10 rounded-lg ring-1 ring-white/30" />PesaTrack</div>
+      <div><p className="max-w-lg text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl">Track your money. Build your future.</p><p className="mt-4 max-w-md text-lg text-white/80 max-lg:hidden">What you have, what you have invested, and who still owes you, in one place.</p></div>
+      <p className="max-w-md text-sm text-white/80 max-lg:hidden">PesaTrack keeps records only. It never moves money and never asks for an M-Pesa PIN or a banking password.</p>
     </div>
     <div className="flex items-start justify-center px-6 py-10 sm:items-center"><div className="w-full max-w-sm">
       {supabase ? <form noValidate onSubmit={submit} className="space-y-4">

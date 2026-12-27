@@ -51,3 +51,4 @@ export const currencies = ['KES', 'USD', 'EUR', 'GBP', 'UGX', 'TZS', 'RWF', 'AED
 export const debtCategories = ['Personal loan', 'Borrowed from a friend', 'Borrowed from family', 'SACCO loan', 'Bank loan', 'Mortgage', 'Vehicle loan', 'Business loan', 'Mobile loan', 'Credit card', 'Overdraft', 'Hire purchase', 'Other debts']
 export const assetCategories = ['Residential property', 'Commercial property', 'Rental property', 'Land', 'Vehicle', 'Motorcycle', 'Business ownership', 'Equipment', 'Agricultural asset', 'Livestock', 'Personal valuables', 'Electronics', 'Furniture', 'Precious metals', 'Other assets']
 export const zones = [...new Set(['Africa/Nairobi', ...Intl.supportedValuesOf('timeZone')])].map(z => ({ value: z, label: z.replaceAll('_', ' ') }))
+export const loanTabs: [string, string][] = [['/lent', 'Money lent'], ['/borrowed', 'Money borrowed']]

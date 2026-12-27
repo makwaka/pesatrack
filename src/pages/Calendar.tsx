@@ -14,7 +14,7 @@ import { TxnDialog } from '../components/Transactions'
 import { useForms } from '../components/FormHost'
 
 const tabs: [string, string][] = [['/calendar', 'Calendar'], ['/calendar/repeating', 'Repeating items']]
-const look: Record<Lane, [string, typeof Bell]> = { in: ['bg-brand-soft text-pos', ArrowDownLeft], out: ['bg-warn-soft text-warn', ArrowUpRight], invest: ['bg-info-soft text-info', TrendingUp], goal: ['bg-violet-soft text-violet', Flag], reminder: ['bg-sunk text-ink', Bell] }
+const look: Record<Lane, [string, typeof Bell]> = { in: ['bg-brand-soft text-pos', ArrowDownLeft], out: ['bg-warn-soft text-warn', ArrowUpRight], invest: ['bg-info-soft text-info', TrendingUp], goal: ['bg-sunk text-ink', Flag], reminder: ['bg-sunk text-ink', Bell] }
 const done = { recorded: 'Recorded', done: 'Done', skipped: 'Skipped' }
 /** Record, skip or tick off one date of a repeating item. */
 export function useDates() {

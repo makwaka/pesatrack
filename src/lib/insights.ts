@@ -1,14 +1,14 @@
 import type Decimal from 'decimal.js'
-import type { Account, Asset, CashFlow, Change, Dash, Debt, Flow, Goal, Investment, Json, Loan, Overview, Txn } from './types'
+import type { Account, Added, Asset, CashFlow, Change, Dash, Debt, Flow, Goal, Investment, Json, Loan, Overview, Txn } from './types'
 import type { Ev, Notice, Prefs } from './agenda'
 import type { AllocationPlan, Freedom, Holding, Safety, Slice } from './wealth'
 import type { Report, Row } from './reports'
 import { schedule } from './debt'
 import { D, money, pct, pctText, sum } from './money'
 import { day, daysBetween, txnTitle } from './labels'
-import { average, fullMonths, monthEnd, monthOf, shiftMonth } from './plan'
+import { addedBetween, average, fullMonths, iso, monthEnd, monthOf, shiftMonth } from './plan'
 import { steps } from './dashboard'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, subDays } from 'date-fns'
 
 /** A sentence. Amounts stay separate from words so the privacy eye can hide them. */
 export type Bit = string | { v: Decimal.Value; cur?: string; compact?: boolean }
@@ -21,9 +21,9 @@ const open = (i: Investment) => !i.closed_on && !i.archived && D(i.value).gt(0)
 const byCat = (fs: Flow[], m: string) => { const r = new Map<string, Decimal>(); for (const f of fs) if ((f.flow === 'spending' || f.flow === 'cost') && monthOf(f.date) === m) r.set(f.name, (r.get(f.name) ?? D(0)).plus(f.amount)); return r }
 const rises = (fs: Flow[], now: string, was: string) => { const a = byCat(fs, now), b = byCat(fs, was); return [...a].map(([name, v]) => ({ name, now: v, was: b.get(name) ?? D(0), up: v.minus(b.get(name) ?? 0) })).filter(x => x.up.gt(0)).sort((x, y) => y.up.cmp(x.up)) }
 
-export function insights(a: { today: string; first: string | null; dash: Dash; flows: Flow[]; loans: Loan[]; investments: Investment[]; safety: Safety; freedom: Freedom | null; slices: Slice[] }): Line[] {
+export function insights(a: { today: string; first: string | null; dash: Dash; added: Added[]; flows: Flow[]; loans: Loan[]; investments: Investment[]; safety: Safety; freedom: Freedom | null; slices: Slice[] }): Line[] {
   const t = a.today, out: Line[] = [], add = (key: string, tone: Line['tone'], to: string, ...text: Bit[]) => out.push({ key, tone, to, text }), [last, before] = fullMonths(t, a.first, 2), three = fullMonths(t, a.first, 3), of = (m?: string) => m ? a.dash.months.find(x => x.date === m) : undefined
-  if (a.first && a.first < monthOf(t)) { const d = D(a.dash.net_worth).minus(a.dash.net_month_start); if (!d.isZero()) add('net', d.gt(0) ? 'good' : 'bad', '/history', `Your net worth ${d.gt(0) ? 'went up' : 'went down'} by `, M(d.abs()), ' this month.') }
+  if (a.first && a.first < monthOf(t)) { const d = D(a.dash.net_worth).minus(a.dash.net_month_start).minus(addedBetween(a.added, iso(subDays(parseISO(monthOf(t)), 1)), t)); if (!d.isZero()) add('net', d.gt(0) ? 'good' : 'bad', '/history', `Your net worth ${d.gt(0) ? 'went up' : 'went down'} by `, M(d.abs()), ' this month.') }
   const l = of(last), b = of(before)
   if (l && b && D(b.expenses).gt(0)) { const p = pct(D(l.expenses).minus(b.expenses), b.expenses)!, r = rises(a.flows, last, before)[0]
     if (p.abs().gte(1)) add('spend', p.gt(0) ? 'bad' : 'good', '/spending', `You spent ${P(p)} ${p.gt(0) ? 'more' : 'less'} in ${monthName(last)} than in ${monthName(before)}.`, ...(p.gt(0) && r ? [` ${r.name} rose the most, by `, M(r.up), '.'] : [])) }
@@ -87,8 +87,10 @@ export interface Review { month: string; end: string; prev: string | null; unfin
 export function review(a: { today: string; month: string; first: string | null; now: Dash; was: Dash; change: Change; before: Change; flows: Flow[]; loans: Loan[]; debts: Debt[]; goals: Goal[]; goalPct(g: Goal): Decimal; events: Ev[] }): Review {
   const m = a.month, end = monthEnd(m) < a.today ? monthEnd(m) : a.today, p = shiftMonth(m, -1), prev = a.first && monthEnd(p) >= a.first ? p : null, zero: Record<string, string> = {}, x = (a.now.months.find(k => k.date === m) ?? zero) as unknown as Json, y = (a.was.months.find(k => k.date === p) ?? zero) as unknown as Json, owe = (d: Dash) => sum(d.positions.filter(k => k.kind === 'payable').map(k => D(k.base).neg()))
   const val = (c: Change) => sum(['investment_values', 'gains', 'capital_losses'].map(k => c.parts?.[k] ?? 0)), rate = (s: Decimal, by: Decimal) => by.gt(0) ? s.div(by).times(100) : null, saved = (k: Json) => D(k.income).minus(D(k.expenses)), F = (label: string, now: Decimal | null, was: Decimal | null, good: Figure['good'], kind: Figure['kind'] = 'money'): Figure => ({ label, now, was: prev ? was : null, kind, good })
+  // balances entered as already owned belong to where the month started, not to what changed in it
+  const from = (c: Change) => D(c.net_from).plus(c.parts?.added ?? 0)
   const figures = [
-    F('Opening net worth', D(a.change.net_from), D(a.before.net_from), null), F('Closing net worth', D(a.change.net_to), D(a.before.net_to), 'up'), F('Change in net worth', D(a.change.net_to).minus(a.change.net_from), D(a.before.net_to).minus(a.before.net_from), 'up'),
+    F('Opening net worth', from(a.change), from(a.before), null), F('Closing net worth', D(a.change.net_to), D(a.before.net_to), 'up'), F('Change in net worth', D(a.change.net_to).minus(from(a.change)), D(a.before.net_to).minus(from(a.before)), 'up'),
     F('Income', D(x.income), D(y.income), 'up'), F('Spending', D(x.expenses), D(y.expenses), 'down'), F('Saved', saved(x), saved(y), 'up'), F('Savings rate', rate(saved(x), D(x.income)), rate(saved(y), D(y.income)), 'up', 'pct'),
     F('Added to investments', D(x.contributed), D(y.contributed), 'up'), F('Investment contribution rate', rate(D(x.contributed), D(x.income)), rate(D(y.contributed), D(y.income)), 'up', 'pct'), F('Interest earned', D(x.interest), D(y.interest), 'up'), F('Dividends received', D(x.dividends), D(y.dividends), 'up'), F('Investment gains and losses', val(a.change), val(a.before), 'up'),
     F('Passive income coverage', rate(D(x.passive), D(x.expenses)), rate(D(y.passive), D(y.expenses)), 'up', 'pct'), F('Money lent', D(x.lent), D(y.lent), null), F('Money returned to you', D(x.recovered), D(y.recovered), null), F('Debt repaid', D(x.debt_paid), D(y.debt_paid), null), F('Still owed on debts', owe(a.now), owe(a.was), 'down'),
@@ -96,10 +98,10 @@ export function review(a: { today: string; month: string; first: string | null; 
   const better: Line[] = [], worse: Line[] = [], say = (key: string, tone: Line['tone'], text: Bit[], to?: string): Line => ({ key, tone, text, to })
   if (prev) for (const f of figures) { if (!f.good || !f.now || !f.was || ['Closing net worth', 'Savings rate', 'Investment contribution rate', 'Saved', 'Passive income coverage'].includes(f.label)) continue; const d = f.now.minus(f.was); if (d.abs().lt(1)) continue; const ok = d.gt(0) === (f.good === 'up'); (ok ? better : worse).push(say(f.label, ok ? 'good' : 'bad', [`${f.label} ${d.gt(0) ? 'up' : 'down'} by `, M(d.abs()), ', from ', M(f.was), ' to ', M(f.now), '.'])) }
   const activity = ([['contributed', 'You added ', ' to investments.', '/investments'], ['lent', 'You lent ', '.', '/lent'], ['recovered', 'You were paid back ', '.', '/lent'], ['debt_paid', 'You repaid ', ' of what you owed.', '/borrowed']] as const).filter(([k]) => D(x[k]).gt(0)).map(([k, s, e, to]) => say(k, 'note', [s, M(x[k]), e], to))
-  const added = D(a.change.parts?.added); if (!added.isZero()) activity.push(say('added', 'note', ['You entered opening balances worth ', M(added), '. These are not income.']))
+  const added = D(a.change.parts?.added); if (!added.isZero()) activity.push(say('added', 'note', ['You entered opening balances worth ', M(added), '. They count as where you started, not as growth or income.']))
   const recent = daysBetween(end, a.today) <= 31, rose = prev ? rises(a.flows, m, p).filter(r => r.up.gte(1)).slice(0, 5).map(r => say(r.name, 'bad', [`${r.name}: `, M(r.up), ' more', ...(r.was.isZero() ? [' (nothing the month before).'] : [` (${pctText(pct(r.up, r.was), true)}).`])], '/spending')) : []
   const overdue = recent ? [...a.loans.filter(l => l.state === 'open' && l.days !== null && l.days < 0).map(l => say(l.id, 'bad', [`${l.person} owes you `, { v: l.total_due, cur: l.currency }, `, ${few(-l.days!, 'day')} overdue.`], '/lent/' + l.id)), ...a.debts.flatMap(d => { const n = d.state === 'open' ? schedule(d).lines[0] : undefined; return n && n.date < a.today ? [say(d.id, 'bad', [`Your payment of `, { v: n.payment.toFixed(2), cur: d.currency }, ` to ${d.lender} was due ${day(n.date)}.`], '/borrowed/' + d.id)] : [] })] : []
-  const inside = (d: string | null) => !!d && d >= m && d <= end, achieved = [...a.goals.filter(g => g.status === 'completed' && inside(g.completed_on)).map(g => say(g.id, 'good', [`You completed your goal: ${g.name}.`], '/goals')), ...a.now.milestones.filter(k => inside(k.date) && k.date !== a.first).map(k => say('mile' + k.value, 'good', ['Your net worth reached ', { v: k.value, compact: true }, ` on ${day(k.date)}.`], '/history')), ...a.loans.filter(l => l.state === 'repaid' && inside(l.settled_on)).map(l => say(l.id, 'good', [`${l.person} repaid you in full.`], '/lent/' + l.id)), ...a.debts.filter(d => d.state === 'repaid' && inside(d.settled_on)).map(d => say(d.id, 'good', [`You cleared your debt to ${d.lender}.`], '/borrowed/' + d.id))]
+  const inside = (d: string | null) => !!d && d >= m && d <= end, achieved = [...a.goals.filter(g => g.status === 'completed' && inside(g.completed_on)).map(g => say(g.id, 'good', [`You completed your goal: ${g.name}.`], '/goals')), ...a.now.milestones.filter(k => inside(k.date) && k.date !== a.first && !(D(a.change.parts?.added).gt(0) && D(a.change.net_from).lt(k.value) && from(a.change).gte(k.value))).map(k => say('mile' + k.value, 'good', ['Your net worth reached ', { v: k.value, compact: true }, ` on ${day(k.date)}.`], '/history')), ...a.loans.filter(l => l.state === 'repaid' && inside(l.settled_on)).map(l => say(l.id, 'good', [`${l.person} repaid you in full.`], '/lent/' + l.id)), ...a.debts.filter(d => d.state === 'repaid' && inside(d.settled_on)).map(d => say(d.id, 'good', [`You cleared your debt to ${d.lender}.`], '/borrowed/' + d.id))]
   const ahead = recent ? a.events.filter(e => !e.state && e.date >= a.today && e.lane !== 'in').slice(0, 8).map(e => say(e.key, 'note', [`${e.title}, ${day(e.date)}`, ...(e.amount ? [': ', { v: e.amount, cur: e.cur }] : [])], e.to ?? '/calendar')) : []
   return { month: m, end, prev, unfinished: end !== monthEnd(m), figures, better, worse, activity, rose, overdue, achieved, ahead, goals: a.goals.filter(g => g.status === 'active').map(g => ({ name: g.name, pct: a.goalPct(g) })) }
 }
